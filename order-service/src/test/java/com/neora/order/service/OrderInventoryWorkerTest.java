@@ -51,8 +51,15 @@ class OrderInventoryWorkerTest {
                 .reconcile();
 
         var update = org.mockito.ArgumentCaptor.forClass(Update.class);
-        verify(mongo).updateFirst(any(Query.class), update.capture(), eq(Order.class));
+        var query = org.mockito.ArgumentCaptor.forClass(Query.class);
+        verify(mongo).updateFirst(query.capture(), update.capture(), eq(Order.class));
         assertThat(update.getValue().getUpdateObject().toString()).contains("CONFIRMED", "RESERVED");
+        var claimUpdate = org.mockito.ArgumentCaptor.forClass(Update.class);
+        verify(mongo).findAndModify(any(Query.class), claimUpdate.capture(), eq(Order.class));
+        String claimId = ((org.bson.Document) claimUpdate.getValue().getUpdateObject().get("$set"))
+                .getString("inventoryClaimId");
+        assertThat(claimId).isNotBlank();
+        assertThat(query.getValue().getQueryObject().getString("inventoryClaimId")).isEqualTo(claimId);
         server.verify();
     }
 
@@ -136,10 +143,21 @@ class OrderInventoryWorkerTest {
         when(orders.findTop100ByInventoryStateOrderByCreatedAtAsc(InventoryState.PENDING)).thenReturn(List.of(pending));
         when(orders.findTop100ByInventoryStateAndCartClearedAtIsNullOrderByCreatedAtAsc(InventoryState.RESERVED))
                 .thenReturn(List.of());
-        when(mongo.findAndModify(any(Query.class), any(Update.class), eq(Order.class))).thenReturn(pending);
         when(mongo.updateFirst(any(Query.class), any(Update.class), eq(Order.class)))
                 .thenReturn(UpdateResult.acknowledged(1, 0L, null));
-        when(orders.findById(ID)).thenReturn(Optional.of(order(InventoryState.RELEASE_PENDING, OrderStatus.CANCELLED)));
+        java.util.concurrent.atomic.AtomicReference<String> claimId = new java.util.concurrent.atomic.AtomicReference<>();
+        when(mongo.findAndModify(any(Query.class), any(Update.class), eq(Order.class))).thenAnswer(invocation -> {
+            org.bson.Document set = (org.bson.Document) ((Update) invocation.getArgument(1))
+                    .getUpdateObject().get("$set");
+            claimId.set(set.getString("inventoryClaimId"));
+            return pending;
+        });
+        Order cancelled = mock(Order.class);
+        when(cancelled.status()).thenReturn(OrderStatus.CANCELLED);
+        when(cancelled.inventoryClaimId()).thenAnswer(invocation -> claimId.get());
+        when(cancelled.id()).thenReturn(ID);
+        when(cancelled.items()).thenReturn(pending.items());
+        when(orders.findById(ID)).thenReturn(Optional.of(cancelled));
         server.expect(requestTo("http://catalog/internal/inventory/reservations/" + ID))
                 .andRespond(withNoContent());
         server.expect(requestTo("http://catalog/internal/inventory/reservations/" + ID + "/release"))
@@ -149,6 +167,32 @@ class OrderInventoryWorkerTest {
                 .reconcile();
 
         verify(mongo, times(2)).updateFirst(any(Query.class), any(Update.class), eq(Order.class));
+        server.verify();
+    }
+
+    @Test
+    void staleWorkerDoesNotReleaseReservationOwnedByNewClaim() {
+        OrderRepository orders = mock(OrderRepository.class);
+        MongoTemplate mongo = mock(MongoTemplate.class);
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        Order pending = order(InventoryState.PENDING, OrderStatus.PENDING);
+        when(orders.findTop100ByInventoryStateOrderByCreatedAtAsc(InventoryState.PENDING))
+                .thenReturn(List.of(pending));
+        when(mongo.findAndModify(any(Query.class), any(Update.class), eq(Order.class))).thenReturn(pending);
+        when(mongo.updateFirst(any(Query.class), any(Update.class), eq(Order.class)))
+                .thenReturn(UpdateResult.acknowledged(1, 0L, null));
+        Order cancelled = mock(Order.class);
+        when(cancelled.status()).thenReturn(OrderStatus.CANCELLED);
+        when(cancelled.inventoryClaimId()).thenReturn("new-worker-claim");
+        when(orders.findById(ID)).thenReturn(Optional.of(cancelled));
+        server.expect(requestTo("http://catalog/internal/inventory/reservations/" + ID))
+                .andRespond(withNoContent());
+
+        new OrderInventoryWorker(orders, mongo, builder,
+                "http://catalog", "http://cart", "secret".repeat(6)).reconcile();
+
+        verify(mongo).updateFirst(any(Query.class), any(Update.class), eq(Order.class));
         server.verify();
     }
 

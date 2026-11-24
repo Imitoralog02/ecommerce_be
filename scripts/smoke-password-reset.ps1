@@ -1,4 +1,4 @@
-param([string]$BaseUrl = 'http://127.0.0.1:8280/api/v1')
+﻿param([string]$BaseUrl = 'http://127.0.0.1:8280/api/v1')
 
 $ErrorActionPreference = 'Stop'
 if ($BaseUrl -notmatch '^http://(127\.0\.0\.1|localhost):\d+/api/v1$') {

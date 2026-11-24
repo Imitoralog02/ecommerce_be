@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateRange(1, 30)][int]$Users = 12,
     [ValidateRange(1, 3)][int]$OrdersPerUser = 2,
     [ValidatePattern('^[a-z0-9-]{3,24}$')][string]$BatchId = ('demo-' + (Get-Date -Format 'yyyyMMddHHmmss')),

@@ -137,7 +137,7 @@ if ($CheckDemoPromotion) {
         shippingType = 'EXPRESS'
         couponCode = 'neora10'
     } $auth
-    $expectedDiscount = [decimal]::Min(
+    $expectedDiscount = [Math]::Min(
         [decimal]::Round([decimal]$cart.subtotal * 0.10, 0, [System.MidpointRounding]::AwayFromZero),
         [decimal]100000)
     Assert-True ([decimal]$promotionQuote.discount -eq $expectedDiscount) 'Báo giá mã NEORA10 không đúng.'
@@ -192,6 +192,25 @@ try {
 Write-Output 'PASS checkout recovery: abandoned key blocks late POST'
 $order = Invoke-Api POST '/orders' $orderBody $orderHeaders
 Assert-True (-not [string]::IsNullOrWhiteSpace($order.id)) 'Tạo đơn không trả ID.'
+$secondKey = [guid]::NewGuid().ToString()
+$secondBody = $orderBody.Clone()
+$secondBody.Remove('couponCode')
+try {
+    Invoke-Api POST '/orders' $secondBody @{
+        Authorization = $auth.Authorization
+        'Idempotency-Key' = $secondKey
+    } | Out-Null
+    throw 'Hai key khác nhau đã tạo hai đơn từ cùng giỏ.'
+} catch {
+    if ([int]$_.Exception.Response.StatusCode -notin @(400, 409)) { throw }
+}
+try {
+    Invoke-Api GET ('/orders/by-request/' + $secondKey) $null $auth | Out-Null
+    throw 'Key thứ hai vẫn tạo được đơn từ cùng giỏ.'
+} catch {
+    if ([int]$_.Exception.Response.StatusCode -ne 404) { throw }
+}
+Write-Output 'PASS checkout guard: second key cannot create an order from purchased cart items'
 if ($CheckDemoFlashSale) {
     Assert-True ([decimal]$order.subtotal -eq [decimal]$saleProduct.price) 'Đơn hàng không dùng giá flash sale.'
 }

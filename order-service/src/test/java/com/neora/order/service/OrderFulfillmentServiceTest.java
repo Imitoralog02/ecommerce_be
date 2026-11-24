@@ -34,6 +34,11 @@ class OrderFulfillmentServiceTest {
                 .advance("order-1", OrderStatus.PROCESSING, null, null);
 
         assertThat(response.status()).isEqualTo(OrderStatus.PROCESSING);
+        var update = org.mockito.ArgumentCaptor.forClass(Update.class);
+        verify(mongo).findAndModify(any(Query.class), update.capture(),
+                any(FindAndModifyOptions.class), eq(Order.class));
+        assertThat(update.getValue().getUpdateObject().toString())
+                .contains("fulfillmentEvents", "ORDER_PROCESSING:order-1", "PROCESSING");
     }
 
     @Test

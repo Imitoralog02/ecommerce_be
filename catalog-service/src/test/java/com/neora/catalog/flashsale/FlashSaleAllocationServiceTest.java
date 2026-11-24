@@ -70,6 +70,29 @@ class FlashSaleAllocationServiceTest {
         assertThat(update.getValue().getUpdateObject().toJson()).contains("$inc", "$unset", "available");
     }
 
+    @Test
+    void expiredCampaignCannotClaimANewReservation() {
+        when(campaigns.findById("sale")).thenReturn(Optional.of(new FlashSale("sale", "Sale",
+                Instant.now().minusSeconds(3600), Instant.now().minusSeconds(1), true, List.of(offer))));
+
+        assertThatThrownBy(() -> service.reserve(ORDER, "sale", "product-1", 1, offer.salePrice()))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("hết hạn");
+        verify(mongo, never()).findAndModify(any(Query.class), any(Update.class),
+                any(org.springframework.data.mongodb.core.FindAndModifyOptions.class), eq(FlashSaleAllocation.class));
+    }
+
+    @Test
+    void retryOfExistingReservationWorksAfterCampaignExpires() {
+        when(mongo.findById("sale:product-1", FlashSaleAllocation.class))
+                .thenReturn(allocation(0, Map.of(ORDER, 1)));
+
+        service.reserve(ORDER, "sale", "product-1", 1, offer.salePrice());
+
+        verifyNoInteractions(campaigns);
+        verify(mongo, never()).findAndModify(any(Query.class), any(Update.class), eq(FlashSaleAllocation.class));
+    }
+
     private void campaign() {
         when(campaigns.findById("sale")).thenReturn(Optional.of(new FlashSale("sale", "Sale",
                 Instant.now().minusSeconds(3600), Instant.now().plusSeconds(3600), true, List.of(offer))));

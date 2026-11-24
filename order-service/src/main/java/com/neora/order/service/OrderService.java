@@ -72,7 +72,11 @@ public class OrderService {
                     request.couponCode() == null || request.couponCode().isBlank() ? null :
                             request.couponCode().trim().toUpperCase(java.util.Locale.ROOT)));
         } catch (DuplicateKeyException duplicate) {
-            Order saved = orders.findById(orderId).orElseThrow(() -> duplicate);
+            Order saved = orders.findById(orderId).orElse(null);
+            if (saved == null) {
+                if (claimed) promotions.release(userId, orderId, request.couponCode());
+                throw new ConflictException("Giỏ hàng đã được dùng cho một đơn khác; vui lòng tải lại giỏ hàng");
+            }
             return repeatedRequest(saved, userId, fingerprint);
         } catch (RuntimeException failure) {
             if (claimed && orders.findById(orderId).isEmpty()) {

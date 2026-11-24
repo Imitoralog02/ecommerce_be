@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$BaseUrl,
     [int]$CatalogPort,
     [string]$CatalogDatabase,
@@ -22,8 +22,8 @@ $availabilityUrl = "$($BaseUrl.TrimEnd('/'))/products/$($product.id)/availabilit
 $startingStock = [int](Invoke-RestMethod -Uri $availabilityUrl).available
 if ($startingStock -lt 2) { throw 'Không đủ hàng để kiểm tra hai yêu cầu đồng thời.' }
 
-$setOne = 'db.flash_sale_allocations.updateOne({_id:"demo_week:prod_dress_wrap"},{$set:{capacity:1,available:1}})'
-$restore = 'db.flash_sale_allocations.updateOne({_id:"demo_week:prod_dress_wrap"},{$set:{capacity:20,available:20}})'
+$setOne = 'db.flash_sale_allocations.updateOne({_id:''demo_week:prod_dress_wrap''},{$set:{capacity:1,available:1}})'
+$restore = 'db.flash_sale_allocations.updateOne({_id:''demo_week:prod_dress_wrap''},{$set:{capacity:20,available:20}})'
 $jobs = @()
 $winner = $null
 try {
@@ -42,7 +42,7 @@ try {
         $jobs += Start-Job -ScriptBlock {
             param($port, $key, $id, $payload)
             try {
-                $result = Invoke-WebRequest -Method POST `
+                $result = Invoke-WebRequest -UseBasicParsing -Method POST `
                     -Uri "http://127.0.0.1:$port/internal/inventory/reservations/$id" `
                     -Headers @{ 'X-Internal-Api-Key' = $key } -ContentType 'application/json' `
                     -Body $payload -TimeoutSec 20
@@ -69,7 +69,7 @@ try {
     $jobs | Remove-Job -Force -ErrorAction SilentlyContinue
     if ($null -ne $winner) {
         try {
-            Invoke-WebRequest -Method POST `
+            Invoke-WebRequest -UseBasicParsing -Method POST `
                 -Uri "http://127.0.0.1:$CatalogPort/internal/inventory/reservations/$($winner.id)/release" `
                 -Headers @{ 'X-Internal-Api-Key' = $InternalKey } -ContentType 'application/json' `
                 -Body $body -TimeoutSec 20 | Out-Null
@@ -81,3 +81,32 @@ if ([int](Invoke-RestMethod -Uri $availabilityUrl).available -ne $startingStock)
     throw 'Tồn kho chưa được hoàn sau kiểm thử đồng thời.'
 }
 Write-Output 'PASS flash sale concurrency cleanup: stock and quota restored'
+
+$expiredId = 'it_expired_' + [guid]::NewGuid().ToString('N')
+$salePrice = ([decimal]$product.price).ToString([System.Globalization.CultureInfo]::InvariantCulture)
+$insertExpired = "db.flash_sales.insertOne({_id:'$expiredId',title:'Expired integration sale',startsAt:new Date(Date.now()-7200000),endsAt:new Date(Date.now()-3600000),active:true,offers:[{productId:'$($product.id)',salePrice:NumberDecimal('$salePrice'),quota:1}]})"
+$deleteExpired = "db.flash_sales.deleteOne({_id:'$expiredId'})"
+try {
+    docker compose exec -T mongodb mongosh --quiet $CatalogDatabase --eval $insertExpired | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Không tạo được chiến dịch hết hạn để kiểm thử.' }
+    $expiredBody = @{ lines = @(@{
+        productId = $product.id; size = $size; color = $color; quantity = 1
+        flashSaleId = $expiredId; unitPrice = $product.price
+    }) } | ConvertTo-Json -Depth 6 -Compress
+    $expiredOrderId = 'ord_' + ('f' * 64)
+    try {
+        Invoke-WebRequest -UseBasicParsing -Method POST `
+            -Uri "http://127.0.0.1:$CatalogPort/internal/inventory/reservations/$expiredOrderId" `
+            -Headers @{ 'X-Internal-Api-Key' = $InternalKey } -ContentType 'application/json' `
+            -Body $expiredBody -TimeoutSec 20 | Out-Null
+        throw 'Chiến dịch Flash Sale hết hạn vẫn giữ được lượt.'
+    } catch {
+        if ([int]$_.Exception.Response.StatusCode -ne 409) { throw }
+    }
+    if ([int](Invoke-RestMethod -Uri $availabilityUrl).available -ne $startingStock) {
+        throw 'Thử giữ lượt Flash Sale hết hạn làm lệch tồn kho.'
+    }
+    Write-Output 'PASS expired flash sale: reservation rejected without stock leak'
+} finally {
+    docker compose exec -T mongodb mongosh --quiet $CatalogDatabase --eval $deleteExpired | Out-Null
+}

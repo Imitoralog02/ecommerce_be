@@ -51,8 +51,10 @@ public class OrderFulfillmentService {
                 throw new IllegalArgumentException("Ngày dự kiến giao phải theo định dạng YYYY-MM-DD", invalid);
             }
         }
-        Update update = new Update().set("status", next).set("updatedAt", Instant.now())
-                .unset("fulfillmentEventPublishedAt");
+        Instant now = Instant.now();
+        Update update = new Update().set("status", next).set("updatedAt", now)
+                .push("fulfillmentEvents", new Order.FulfillmentEvent(
+                        "ORDER_" + next.name() + ":" + orderId, next, now, null));
         if (trackingNumber != null && !trackingNumber.isBlank()) {
             update.set("trackingNumber", trackingNumber.trim());
         }

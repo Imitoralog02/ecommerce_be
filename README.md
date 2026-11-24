@@ -71,6 +71,10 @@ Khi người dùng tạo đơn hàng:
 7. Notification Service xử lý event và lưu thông báo.
 8. Khi đơn chuyển sang `DELIVERED`, worker chốt reservation: bỏ dấu giữ hàng mà không cộng lại số lượng có thể bán. Nếu Catalog tạm thời lỗi, worker thử lại. `inventoryState=FINALIZED` cho biết đã chốt xong.
 
+Mỗi lần chuyển `PROCESSING`, `SHIPPED`, `DELIVERED` được ghi thành một sự kiện
+trong chính document đơn hàng. Worker Kafka phát từng sự kiện chưa gửi, kể cả
+khi nhiều lần chuyển trạng thái xảy ra giữa hai lượt quét.
+
 Các lỗi mạng được thử lại. Kafka event sử dụng event ID cố định để Notification Service có thể bỏ qua event được phát lại.
 
 ## Chạy Local
@@ -178,6 +182,35 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-order-integratio
 ```
 
 Script khởi động bảy service tạm trên cổng `8280`–`8286`, dùng năm MongoDB riêng có tiền tố `ecommerce_it_` và một Kafka topic riêng. Nó chạy smoke API, kiểm tra email khôi phục qua Mailpit, rồi kiểm tra luồng `CONFIRMED → PROCESSING → SHIPPED → DELIVERED → FINALIZED`, số lượng tồn kho, khả năng gọi lại finalize và notification Kafka. Tài khoản role `ADMIN` chỉ được tạo trong database kiểm thử để gọi endpoint fulfillment hiện có; đây không phải chức năng quản trị cho app. Script dừng các service tạm sau khi chạy, còn database kiểm thử và log trong `.local-runtime/` được giữ để đối chiếu. Các database `ecommerce_auth`, `ecommerce_catalog`, `ecommerce_order`, `ecommerce_notification`, `ecommerce_customer` không bị thay đổi bởi bộ kiểm thử này.
+
+Để chạy thêm một instance Order Service dùng chung database kiểm thử và Kafka
+topic, gọi script với `-MultiInstance`. Instance thứ hai chạy ở cổng `8287`.
+Bộ tích hợp kiểm tra unique index bằng dữ liệu tạm trong database riêng, từ chối
+Flash Sale hết hạn mà không làm lệch tồn kho, không tạo đơn thứ hai từ cùng giỏ,
+và nhận đủ ba thông báo khi trạng thái giao hàng đổi liên tiếp:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-order-integration.ps1 -MultiInstance
+```
+
+Kịch bản phục hồi chạy riêng với `-FailureRecovery`: Order Service tạm dùng
+kết nối Catalog/Kafka không khả dụng, tạo một đơn còn `PENDING`, sau đó được
+khởi động lại với kết nối đúng. Bộ kiểm thử xác nhận đơn được giữ hàng và sự
+kiện Kafka tạo đúng một thông báo. Mỗi tùy chọn tích hợp chạy trong một lần riêng.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-order-integration.ps1 -FailureRecovery
+```
+
+Kịch bản `-LeaseOverrun` chạy hai Order Service qua proxy Catalog ở cổng `8288`.
+Proxy giữ phản hồi giữ hàng đầu tiên 40 giây, trong khi lease của worker là 30
+giây. Riêng bài kiểm thử này đặt timeout HTTP của Order Service là 45 giây.
+Script xác nhận worker thứ hai hoàn tất đơn trước phản hồi đầu tiên, worker cũ
+không ghi đè trạng thái, tồn kho chỉ trừ một lần và Kafka chỉ lưu một thông báo:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-order-integration.ps1 -LeaseOverrun
+```
 
 ### Tạo nhiều dữ liệu demo để xem trong Compass
 
@@ -402,7 +435,24 @@ Cùng người dùng và cùng key sẽ trả về cùng đơn hàng.
 
 Sử dụng lại key với thông tin khác sẽ nhận HTTP `409 Conflict`.
 
-`couponCode` khác rỗng bị từ chối cho đến khi backend khuyến mãi được hoàn thiện.
+`couponCode` được kiểm tra và tính lại ở server. Các mã COD có hiệu lực được trả bởi
+`GET /api/v1/promotions`; mã không hợp lệ hoặc hết lượt sẽ bị từ chối.
+
+Một cart item chỉ được dùng cho một đơn còn hiệu lực. Nếu hai request dùng hai
+`Idempotency-Key` khác nhau để đặt cùng giỏ, request sau nhận `409 Conflict` và
+cần tải lại giỏ. Index MongoDB `active_cart_item_once` thực thi quy tắc này;
+cần xử lý dữ liệu đơn trùng cũ trước khi bật index trên database đã có dữ liệu.
+
+Trước khi khởi động phiên bản mới trên database hiện có, sao lưu database Order
+và chạy kiểm tra chỉ đọc:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-order-cart-index.ps1 -Database ecommerce_order
+```
+
+Nếu có nhóm trùng, đối soát từng đơn với trạng thái giữ hàng, voucher và thông
+báo rồi xử lý theo nghiệp vụ trước khi tạo index. Không xóa hoặc đổi trạng thái
+đơn hàng trực tiếp chỉ để vượt qua kiểm tra index.
 
 Các phương thức thanh toán trực tuyến chưa được hỗ trợ và sẽ bị từ chối.
 
@@ -520,8 +570,7 @@ Dự án hiện là nền tảng Microservices trong giai đoạn phát triển.
 
 Các hạng mục cần hoàn thiện trước production:
 
-- Kiểm thử đa instance.
-- Integration testing với MongoDB, Redis và Kafka.
+- Kiểm tra thêm rollback giữ hàng khi hai lần gọi Catalog của cùng đơn chồng lấn và một lần lỗi sau khi đã giữ một phần; cần bảo đảm lần rollback không giải phóng reservation của lần khác.
 - Transactional Outbox cho Kafka.
 - Retry và Dead Letter Topic.
 - Distributed Tracing.

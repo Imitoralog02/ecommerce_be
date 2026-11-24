@@ -32,8 +32,18 @@ public class FlashSaleAllocationService {
     }
 
     public void reserve(String orderId, String campaignId, String productId, int quantity, java.math.BigDecimal price) {
+        FlashSaleAllocation existing = mongo.findById(id(campaignId, productId), FlashSaleAllocation.class);
+        if (reserved(existing, orderId, quantity)) return;
+        if (existing != null && existing.reservations() != null && existing.reservations().containsKey(orderId)) {
+            throw new ConflictException("Đơn hàng đã giữ hạn mức Flash Sale với số lượng khác");
+        }
         FlashSale campaign = campaigns.findById(campaignId)
                 .orElseThrow(() -> new ConflictException("Chương trình Flash Sale không tồn tại"));
+        java.time.Instant now = java.time.Instant.now();
+        if (!campaign.active() || campaign.startsAt() == null || campaign.endsAt() == null
+                || now.isBefore(campaign.startsAt()) || !now.isBefore(campaign.endsAt())) {
+            throw new ConflictException("Chương trình Flash Sale đã hết hạn hoặc chưa có hiệu lực");
+        }
         FlashSale.Offer offer = campaign.offers() == null ? null : campaign.offers().stream()
                 .filter(candidate -> productId.equals(candidate.productId())).findFirst().orElse(null);
         if (offer == null || price == null || offer.salePrice().compareTo(price) != 0) {

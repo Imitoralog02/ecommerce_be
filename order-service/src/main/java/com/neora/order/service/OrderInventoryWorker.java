@@ -65,13 +65,15 @@ public class OrderInventoryWorker {
 
     private void reserve(Order order) {
         Instant now = Instant.now();
+        String claimId = java.util.UUID.randomUUID().toString();
         Query claim = Query.query(new Criteria().andOperator(
                 Criteria.where("_id").is(order.id()),
                 Criteria.where("inventoryState").is(InventoryState.PENDING),
                 new Criteria().orOperator(Criteria.where("inventoryClaimedUntil").is(null),
                         Criteria.where("inventoryClaimedUntil").lt(now))));
         Order claimed = mongo.findAndModify(claim,
-                new Update().set("inventoryClaimedUntil", now.plusSeconds(30)), Order.class);
+                new Update().set("inventoryClaimedUntil", now.plusSeconds(30))
+                        .set("inventoryClaimId", claimId), Order.class);
         if (claimed == null) return;
         try {
             catalog.post().uri("/internal/inventory/reservations/{orderId}", order.id())
@@ -79,27 +81,30 @@ public class OrderInventoryWorker {
                     .body(new LinesRequest(order.items().stream().map(OrderInventoryWorker::line).toList()))
                     .retrieve().toBodilessEntity();
             var confirmed = mongo.updateFirst(Query.query(Criteria.where("_id").is(order.id())
-                            .and("inventoryState").is(InventoryState.PENDING)),
+                            .and("inventoryState").is(InventoryState.PENDING)
+                            .and("inventoryClaimId").is(claimId)),
                     new Update().set("inventoryState", InventoryState.RESERVED)
                             .set("status", OrderStatus.CONFIRMED).set("updatedAt", Instant.now())
-                            .unset("inventoryClaimedUntil"), Order.class);
+                            .unset("inventoryClaimedUntil").unset("inventoryClaimId"), Order.class);
             if (confirmed.getModifiedCount() == 0) {
-                orders.findById(order.id()).filter(current -> current.status() == OrderStatus.CANCELLED)
+                orders.findById(order.id()).filter(current -> current.status() == OrderStatus.CANCELLED
+                                && claimId.equals(current.inventoryClaimId()))
                         .ifPresent(this::releaseStock);
             }
         } catch (RestClientResponseException response) {
             if (response.getStatusCode().value() == 409 || response.getStatusCode().value() == 400
                     || response.getStatusCode().value() == 404) {
                 mongo.updateFirst(Query.query(Criteria.where("_id").is(order.id())
-                                .and("inventoryState").is(InventoryState.PENDING)),
+                                .and("inventoryState").is(InventoryState.PENDING)
+                                .and("inventoryClaimId").is(claimId)),
                         new Update().set("inventoryState", InventoryState.REJECTED)
                                 .set("status", OrderStatus.CANCELLED).set("updatedAt", Instant.now())
-                                .unset("inventoryClaimedUntil"), Order.class);
+                                .unset("inventoryClaimedUntil").unset("inventoryClaimId"), Order.class);
             } else {
-                retryLater(order.id(), response);
+                retryLater(order.id(), claimId, response);
             }
         } catch (RestClientException response) {
-            retryLater(order.id(), response);
+            retryLater(order.id(), claimId, response);
         }
     }
 
@@ -154,9 +159,11 @@ public class OrderInventoryWorker {
         }
     }
 
-    private void retryLater(String orderId, Exception exception) {
-        mongo.updateFirst(Query.query(Criteria.where("_id").is(orderId).and("inventoryState").is(InventoryState.PENDING)),
-                new Update().unset("inventoryClaimedUntil"), Order.class);
+    private void retryLater(String orderId, String claimId, Exception exception) {
+        mongo.updateFirst(Query.query(Criteria.where("_id").is(orderId)
+                        .and("inventoryState").is(InventoryState.PENDING)
+                        .and("inventoryClaimId").is(claimId)),
+                new Update().unset("inventoryClaimedUntil").unset("inventoryClaimId"), Order.class);
         log.warn("Chưa thể giữ hàng cho đơn {}. Sẽ thử lại.", orderId, exception);
     }
 

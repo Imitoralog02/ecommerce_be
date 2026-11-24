@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$BaseUrl = 'http://127.0.0.1:8280/api/v1',
     [ValidatePattern('^ecommerce_it_[a-z0-9_]+_auth$')][string]$AuthDatabase,
     [ValidatePattern('^ecommerce_it_[a-z0-9_]+_catalog$')][string]$CatalogDatabase,
@@ -165,14 +165,17 @@ try {
     $deadline = (Get-Date).AddSeconds(60)
     do {
         [object[]]$notifications = Invoke-Api GET '/notifications' $null $customerHeaders
-        $deliveredNotice = @($notifications | Where-Object {
-            $_.referenceId -eq $order.id -and $_.type -eq 'ORDER_DELIVERED'
+        $fulfillmentNotices = @($notifications | Where-Object {
+            $_.referenceId -eq $order.id -and $_.type -in @('ORDER_PROCESSING', 'ORDER_SHIPPED', 'ORDER_DELIVERED')
         })
-        if ($deliveredNotice.Count -gt 0) { break }
+        if ($fulfillmentNotices.Count -ge 3) { break }
         Start-Sleep -Seconds 1
     } while ((Get-Date) -lt $deadline)
-    Assert-True ($deliveredNotice.Count -gt 0) 'Kafka chua tao thong bao giao hang.'
-    Write-Output 'PASS delivery notification: Kafka event persisted'
+    foreach ($eventType in @('ORDER_PROCESSING', 'ORDER_SHIPPED', 'ORDER_DELIVERED')) {
+        Assert-True (@($fulfillmentNotices | Where-Object type -eq $eventType).Count -eq 1) `
+            "Kafka khong luu dung mot thong bao $eventType."
+    }
+    Write-Output 'PASS delivery notifications: all fast transitions persisted once'
     Write-Output "SMOKE DELIVERY PASSED order=$($order.id) catalogDb=$CatalogDatabase"
 } finally {
     Pop-Location

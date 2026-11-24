@@ -148,6 +148,23 @@ class OrderServiceTest {
     }
 
     @Test
+    void differentKeyCannotCreateSecondOrderFromSameCartItems() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        OrderService service = new OrderService(orders, builder, "http://cart");
+        when(orders.findById(anyString())).thenReturn(Optional.empty());
+        when(orders.insert(any(Order.class))).thenThrow(new DuplicateKeyException("active_cart_item_once"));
+        server.expect(requestTo("http://cart/api/v1/cart")).andRespond(withSuccess("""
+                {"items":[{"id":"cart-1","product":{"id":"product-1","title":"Đầm","price":100,"imagePath":"dress.jpg"},"selectedSize":"M","selectedColor":"Đen","quantity":1,"totalPrice":100}]}
+                """, MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> service.create("user-1", "jwt", "another-key-123", request("CASH_ON_DELIVERY")))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("Giỏ hàng");
+        server.verify();
+    }
+
+    @Test
     void legacyRequestKeepsItsOriginalFingerprint() {
         CreateOrderRequest oldRequest = new CreateOrderRequest("EXPRESS", "CASH_ON_DELIVERY",
                 "Nguyễn An", "0908123456", "12 Nguyễn Huệ", null, null);

@@ -23,6 +23,11 @@ Khuyến mãi COD nằm trong `ecommerce_order.promotions`. Dữ liệu demo `NE
 
 Chiến dịch Flash Sale ở `ecommerce_catalog.flash_sales`: mỗi bản ghi có `startsAt`, `endsAt`, `active`, và `offers: [{productId, salePrice, quota}]`. `quota` là hạn mức cho từng sản phẩm; offer cũ chưa có trường này dùng mặc định 20 lượt. Khi đang hoạt động, giá hợp lệ phải lớn hơn 0 và thấp hơn giá sản phẩm thường. Catalog trả giá sale trong `price`, giá trước sale trong `originalPrice`, cùng `flashSaleId` và `flashSaleRemaining`. Khi hết lượt, catalog trả giá thường và bỏ sản phẩm khỏi danh sách sale. Cart và order không dùng giá từ client; đơn lưu `flashSaleId` để worker giữ lượt đúng chương trình, trừ lượt bằng cập nhật MongoDB có điều kiện, hoàn lượt khi hủy và chốt lượt khi giao xong. Trạng thái nằm trong `ecommerce_catalog.flash_sale_allocations`, khóa `_id` dạng `campaignId:productId`, gồm `capacity`, `available`, `reservations`. Hạn mức được tạo khi sản phẩm sale được đọc lần đầu; sau đó thay đổi `quota` trong offer không tự đặt lại hạn mức đã dùng. Dữ liệu demo `demo_week` được tạo một lần trong 7 ngày từ lúc catalog khởi động lần đầu; đặt `FLASH_SALE_DEMO_SEED=false` để tắt. Sau khi hết hạn, cần tạo hoặc cập nhật chiến dịch trong MongoDB để có đợt mới. Màn Flutter chế độ API thật hiển thị `flashSaleRemaining`, tải lại danh sách mỗi 15 giây và kiểm tra giá mới nhất khi mở chi tiết; không tạo giả số lượng đã bán.
 
+Catalog kiểm tra chiến dịch còn hiệu lực tại thời điểm worker giữ lượt. Đơn đang
+`PENDING` có thể chuyển thành `CANCELLED`/`REJECTED` nếu Flash Sale hết hạn trước
+khi giữ lượt thành công; app phải chờ kết quả đơn thay vì coi giá sale là đã chốt
+khi nhận HTTP `201`.
+
 ## Ánh xạ trạng thái đơn
 
 | Backend | Flutter hiện tại | Cách xử lý |

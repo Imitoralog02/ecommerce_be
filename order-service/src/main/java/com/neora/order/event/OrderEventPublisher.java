@@ -71,27 +71,30 @@ public class OrderEventPublisher {
                 log.warn("Không thể phát sự kiện hủy đơn hàng {}. Sẽ thử lại.", order.id(), exception);
             }
         }
-        for (OrderStatus status : new OrderStatus[]{OrderStatus.PROCESSING, OrderStatus.SHIPPED, OrderStatus.DELIVERED}) {
-            Query pending = Query.query(Criteria.where("status").is(status)
-                            .and("requestFingerprint").ne(null)
-                            .and("fulfillmentEventPublishedAt").is(null))
-                    .limit(100).with(org.springframework.data.domain.Sort.by("updatedAt"));
-            for (Order order : mongo.find(pending, Order.class)) {
+        Query pending = Query.query(Criteria.where("fulfillmentEvents")
+                        .elemMatch(Criteria.where("publishedAt").is(null)))
+                .limit(100).with(org.springframework.data.domain.Sort.by("createdAt"));
+        for (Order order : mongo.find(pending, Order.class)) {
+            if (order.fulfillmentEvents() == null) continue;
+            for (Order.FulfillmentEvent change : order.fulfillmentEvents()) {
+                if (change.publishedAt() != null) continue;
                 try {
-                    OrderEventType type = switch (status) {
+                    OrderEventType type = switch (change.status()) {
                         case PROCESSING -> OrderEventType.ORDER_PROCESSING;
                         case SHIPPED -> OrderEventType.ORDER_SHIPPED;
                         case DELIVERED -> OrderEventType.ORDER_DELIVERED;
                         default -> throw new IllegalStateException("Unexpected fulfillment status");
                     };
-                    OrderEvent event = new OrderEvent(type.name() + ":" + order.id(), type,
-                            order.id(), order.userId(), status.name(), order.total(), order.updatedAt());
+                    OrderEvent event = new OrderEvent(change.eventId(), type,
+                            order.id(), order.userId(), change.status().name(), order.total(), change.occurredAt());
                     kafka.send(topic, order.id(), event).get(10, TimeUnit.SECONDS);
                     mongo.updateFirst(Query.query(Criteria.where("_id").is(order.id())
-                                    .and("status").is(status).and("fulfillmentEventPublishedAt").is(null)),
-                            new Update().set("fulfillmentEventPublishedAt", Instant.now()), Order.class);
+                                    .and("fulfillmentEvents").elemMatch(Criteria.where("eventId")
+                                            .is(change.eventId()).and("publishedAt").is(null))),
+                            new Update().set("fulfillmentEvents.$.publishedAt", Instant.now()), Order.class);
                 } catch (Exception exception) {
                     log.warn("Không thể phát sự kiện giao hàng cho đơn hàng {}. Sẽ thử lại.", order.id(), exception);
+                    break;
                 }
             }
         }
