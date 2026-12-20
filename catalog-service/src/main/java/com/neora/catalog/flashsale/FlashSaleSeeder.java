@@ -15,7 +15,7 @@ public class FlashSaleSeeder implements CommandLineRunner {
     private final boolean enabled;
 
     public FlashSaleSeeder(FlashSaleRepository campaigns,
-                           @Value("${app.flash-sale.seed-demo:true}") boolean enabled) {
+                           @Value("${app.flash-sale.seed-demo:false}") boolean enabled) {
         this.campaigns = campaigns;
         this.enabled = enabled;
     }

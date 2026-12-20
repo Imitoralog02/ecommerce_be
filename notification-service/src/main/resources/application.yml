@@ -1,11 +1,14 @@
 spring:
   application:
     name: notification-service
-  mongodb:
-    uri: ${NOTIFICATION_MONGODB_URI:mongodb://localhost:27017/ecommerce_notification}
-  data:
-    mongodb:
-      auto-index-creation: true
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://127.0.0.1:5433/ecommerce_notification}
+    username: ${NOTIFICATION_DB_USERNAME:ecommerce}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    enabled: true
+    default-schema: public
+    schemas: public
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:

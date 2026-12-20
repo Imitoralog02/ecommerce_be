@@ -1,583 +1,292 @@
-# NÉORA Ecommerce Microservices
+# NÉORA Ecommerce Backend
 
-Backend được xây dựng theo kiến trúc Microservices, trong đó mỗi service chạy như một Spring Boot process độc lập.
+Hướng dẫn chạy backend trên **Windows + PowerShell**. Các service Spring Boot
+chạy trên máy bằng Gradle; Docker Compose chạy PostgreSQL, Redis, Kafka và Mailpit.
+Flutter gọi API qua **`http://localhost:8080/api/v1`**.
 
-Ứng dụng Flutter chỉ giao tiếp với API Gateway tại `http://localhost:8080/api/v1`. Gateway chuyển request đến service sở hữu nghiệp vụ tương ứng.
+## 1. Yêu cầu
 
-## Service Boundaries
+- **JDK 21**, biến `JAVA_HOME` trỏ đến thư mục JDK, không trỏ vào thư mục `bin`.
+- **Docker Desktop** đang chạy, dùng Linux containers và có lệnh `docker compose`.
+- **PowerShell** để chạy các script trong `scripts/`.
+- Kết nối Internet cho lần đầu tải Gradle, thư viện Java và Docker images.
 
-| Module | Port | Sở hữu dữ liệu | Trách nhiệm |
-|---|---:|---|---|
-| `gateway-service` | 8080 | Không | Entry point cho Flutter, định tuyến HTTP |
-| `auth-service` | 8081 | MongoDB `ecommerce_auth` | User, đăng ký, đăng nhập, profile, JWT |
-| `catalog-service` | 8082 | MongoDB `ecommerce_catalog`, Redis | Product, category, tìm kiếm, tồn kho theo size/màu |
-| `cart-service` | 8083 | Redis `cart:*` | Giỏ hàng, giao tiếp catalog qua HTTP |
-| `order-service` | 8084 | MongoDB `ecommerce_order` | Checkout, order, phát Kafka event |
-| `notification-service` | 8085 | MongoDB `ecommerce_notification` | Consume order event, lưu notification |
-| `customer-service` | 8086 | MongoDB `ecommerce_customer` | Sổ địa chỉ, wishlist |
-| `shared-events` | — | Không | Kafka `OrderEvent`, `OrderEventType` |
-| `shared-kernel` | — | Không | Security filter, error contract dùng chung |
+Không cần cài Gradle riêng: dự án có `gradlew.bat`. pgAdmin là công cụ xem database
+tùy chọn; không cần khởi động thêm PostgreSQL cài trực tiếp trên Windows.
 
-Mỗi service sở hữu dữ liệu riêng và không truy cập trực tiếp collection của service khác.
+Mọi lệnh dưới đây chạy tại thư mục gốc dự án:
 
-MongoDB có thể sử dụng chung một server local, nhưng mỗi service được cấu hình database riêng thông qua các biến:
-
-- `AUTH_MONGODB_URI`
-- `CATALOG_MONGODB_URI`
-- `ORDER_MONGODB_URI`
-- `NOTIFICATION_MONGODB_URI`
-- `CUSTOMER_MONGODB_URI`
-
-## Luồng xử lý hệ thống
-
-```text
-Flutter Application
-        |
-        v
-    API Gateway
-        |
-        +---- Auth Service
-        +---- Catalog Service
-        +---- Cart Service
-        +---- Order Service
-        +---- Notification Service
-        +---- Customer Service
-
-Cart --------HTTP--------> Catalog
-Order -------HTTP--------> Cart / Catalog Inventory
-Order -------Kafka-------> Notification
-Customer ----HTTP--------> Catalog
-
-Cart / Catalog Cache ----> Redis
-
-Auth / Catalog / Order / Notification / Customer
-                |
-                v
-        MongoDB riêng từng service
+```powershell
+Set-Location D:\app\srcvscode\ecommerce_be
+java -version
+& "$env:JAVA_HOME\bin\java.exe" -version
+docker compose version
 ```
 
-### Luồng xử lý đơn hàng
+Hai lệnh Java phải hiển thị JDK 21. Nếu vừa sửa `JAVA_HOME` hoặc `PATH`, mở lại
+terminal của VS Code trước khi tiếp tục.
 
-Order Service không ghi trực tiếp notification.
+## 2. Chuẩn bị cấu hình `.env`
 
-Khi người dùng tạo đơn hàng:
+Chỉ tạo `.env` khi chưa có để giữ cấu hình và mật khẩu đang sử dụng:
 
-1. Đơn hàng được lưu với `status=PENDING` và `inventoryState=PENDING`.
-2. Worker thực hiện giữ hàng tại Catalog Service.
-3. Nếu đủ hàng, trạng thái chuyển thành `CONFIRMED` và `RESERVED`.
-4. Nếu thiếu hàng, trạng thái chuyển thành `CANCELLED` và `REJECTED`.
-5. Các sản phẩm đã đặt chỉ được xóa khỏi giỏ sau khi giữ hàng thành công.
-6. Order Service phát `ORDER_CREATED` lên Kafka topic `order.lifecycle.v1`.
-7. Notification Service xử lý event và lưu thông báo.
-8. Khi đơn chuyển sang `DELIVERED`, worker chốt reservation: bỏ dấu giữ hàng mà không cộng lại số lượng có thể bán. Nếu Catalog tạm thời lỗi, worker thử lại. `inventoryState=FINALIZED` cho biết đã chốt xong.
+```powershell
+if (-not (Test-Path -LiteralPath .env)) {
+    Copy-Item .env.example .env
+}
+```
 
-Mỗi lần chuyển `PROCESSING`, `SHIPPED`, `DELIVERED` được ghi thành một sự kiện
-trong chính document đơn hàng. Worker Kafka phát từng sự kiện chưa gửi, kể cả
-khi nhiều lần chuyển trạng thái xảy ra giữa hai lượt quét.
+Mở `.env` và thay các giá trị `replace-with-...`:
 
-Các lỗi mạng được thử lại. Kafka event sử dụng event ID cố định để Notification Service có thể bỏ qua event được phát lại.
+| Biến | Cách cấu hình |
+| --- | --- |
+| `POSTGRES_PASSWORD` | Mật khẩu PostgreSQL; với volume đã có dữ liệu, dùng đúng mật khẩu lúc tạo volume. |
+| `JWT_SECRET` | Chuỗi bí mật ít nhất 32 ký tự, dùng thống nhất giữa các service. |
+| `INTERNAL_API_KEY` | Chuỗi bí mật riêng ít nhất 32 ký tự, dùng thống nhất cho API nội bộ. |
 
-## Chạy Local
+Giữ các URL/cổng mặc định trong [.env.example](.env.example) khi chạy theo hướng
+dẫn này. Viết mỗi biến theo dạng `TEN_BIEN=gia_tri`, không thêm dấu nháy bao quanh
+giá trị. `.env` được Git bỏ qua; không commit mật khẩu.
 
-### 1. Khởi động MongoDB, Redis, Kafka và Mailpit
+Gradle tự nạp `.env` cho `bootRun`; các script migrate/test cũng đọc cấu hình này.
+Biến môi trường đã có trong terminal có thể được ưu tiên hơn `.env`. Sau khi sửa
+cấu hình, khởi động lại các service để chúng nhận giá trị mới.
+
+## 3. Chạy hạ tầng
 
 ```powershell
 docker compose up -d --wait
+docker compose ps
 ```
 
-MongoDB chạy trong Docker và chỉ mở trên máy local tại `127.0.0.1:27018`
-(cổng `27017` bên trong container). MongoDB Compass là công cụ xem/chỉnh dữ liệu,
-không phải database server. Kết nối Compass bằng `mongodb://127.0.0.1:27018`;
-không dùng `27017` nếu máy còn một MongoDB Windows riêng.
-Mailpit nhận email khôi phục ở SMTP `127.0.0.1:1025`; mở
-`http://127.0.0.1:8025` để xem mã gửi đến trong môi trường local. Mailpit chỉ
-giữ email thử nghiệm; khi triển khai thật cần cấu hình SMTP qua `MAIL_HOST`,
-`MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_SMTP_AUTH` và
-`MAIL_SMTP_STARTTLS`.
-Compass có thể thêm/sửa/xóa document trực tiếp trong môi trường phát triển, nhưng
-thao tác đó bỏ qua kiểm tra nghiệp vụ của API và cache Redis; đặc biệt không sửa
-đơn hàng hoặc tồn kho đang giữ hàng nếu chưa kiểm tra các bản ghi liên quan.
+Chờ bốn container đều `healthy` trước khi chạy Java:
 
-Trong `ecommerce_catalog`, Compass hiển thị `flash_sales` (chiến dịch và từng
-offer với `quota`) và `flash_sale_allocations` (lượt sale thực tế theo sản phẩm).
-Mỗi allocation có `capacity`, `available`, `reservations`; một đơn mới được
-xác nhận sẽ giảm `available`, hủy đơn sẽ hoàn lượt, giao xong sẽ xóa dấu giữ
-nhưng không hoàn lượt. Đừng chỉ sửa `flash_sales.offers.quota` để đặt lại lượt
-của chiến dịch đã bắt đầu, vì allocation đã tạo không tự thay đổi.
+| Hạ tầng | Địa chỉ trên máy |
+| --- | --- |
+| PostgreSQL 17 | `127.0.0.1:5433`, user `ecommerce` |
+| Redis | `localhost:6379` |
+| Kafka | `localhost:9092` |
+| Mailpit | SMTP `localhost:1025`, giao diện [localhost:8025](http://localhost:8025) |
 
-Tạo `.env` cho lần chạy đầu, rồi đặt `JWT_SECRET` và `INTERNAL_API_KEY`
-thành hai giá trị riêng dài ít nhất 32 ký tự. File `.env` được Git bỏ qua:
+Mailpit nhận email phát triển, gồm mã đặt lại mật khẩu; mở giao diện Mailpit để
+xem thư. Docker Compose **chưa khởi động các service Java**.
+
+## 4. Build và chuẩn bị database
 
 ```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+.\gradlew.bat bootJar
+.\scripts\database.ps1 -Action Initialize
 ```
 
-### 2. Chạy các Microservices
+`bootJar` tạo JAR cho các service. `Initialize` chỉ tạo database còn thiếu; không
+xóa hoặc tạo lại database đang có. PostgreSQL trên volume mới cũng tự tạo năm
+database qua script trong `docker/postgres/`.
 
-Gradle tự đọc `.env` ở thư mục gốc khi chạy `bootRun` và truyền các biến cho
-service. Biến đã được đặt trong terminal hoặc cấu hình chạy của IDE sẽ được ưu
-tiên. Không cần nạp `.env` thủ công trong từng terminal.
+Chọn cách chuẩn bị dữ liệu phù hợp trước khi khởi động ứng dụng:
 
-Trong IDE, hãy chạy Gradle task `:tên-service:bootRun`; chạy trực tiếp lớp
-`main` của Spring Boot không sử dụng cấu hình Gradle này.
+### Dùng database hiện tại hoặc tạo mới cấu trúc bằng Flyway
 
-Chạy mỗi service trong một terminal riêng:
+Với bộ database hiện tại của dự án, dùng cách này để giữ dữ liệu đang có:
 
 ```powershell
-.\gradlew.bat :auth-service:bootRun
+.\scripts\migrate-databases.ps1
 ```
+
+Script áp dụng migration còn thiếu, không chạy lại phiên bản đã thành công.
+Nó chạy tạm năm service có PostgreSQL trên cổng `8181`, `8182`, `8184`, `8185`,
+`8186`, tắt worker/seed trong lúc chuẩn bị và **tự dừng khi hoàn tất**. Sau đó vẫn
+cần khởi động ứng dụng theo bước 5. Log ở `.local-runtime/migration-<thời gian>/`.
+
+Trước khi áp dụng **migration mới lên database có dữ liệu**, dừng các service đang
+ghi và dùng tùy chọn sao lưu trước:
 
 ```powershell
-.\gradlew.bat :catalog-service:bootRun
+$backupDirectory = Join-Path '.local-runtime' ('before-migration-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+.\scripts\migrate-databases.ps1 -BackupDirectory $backupDirectory
 ```
+
+### Máy mới muốn khôi phục bộ dữ liệu đã sao lưu
+
+Chỉ dùng cách này khi năm database đích **còn trống, chưa chạy Flyway**. Thực hiện
+sau `Initialize` và trước lệnh migrate phía trên. Năm file SQL cần được chép sang
+máy mới; các bản sao lưu riêng không nằm trong Git.
 
 ```powershell
-.\gradlew.bat :cart-service:bootRun
-```
-
-```powershell
-.\gradlew.bat :order-service:bootRun
-```
-
-```powershell
-.\gradlew.bat :notification-service:bootRun
-```
-
-```powershell
-.\gradlew.bat :customer-service:bootRun
-```
-
-```powershell
-.\gradlew.bat :gateway-service:bootRun
-```
-
-### 3. API Base URL
-
-Flutter sử dụng:
-
-```text
-http://localhost:8080/api/v1
-```
-
-Hợp đồng MVP và ánh xạ trạng thái/DTO:
-
-[Flutter API Contract](docs/flutter-api-contract.md)
-
-## Build
-
-Sau khi hạ tầng và cả bảy service đã chạy, kiểm tra luồng API qua Gateway:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\smoke-api.ps1
-```
-
-Script chỉ chấp nhận Gateway trên máy local. Nó tạo tài khoản và đơn thử trong database phát triển, kiểm tra đăng nhập/refresh, catalog, wishlist, địa chỉ, giỏ, COD/idempotency, kết thúc key COD chưa có đơn, thông báo Kafka, hủy/hoàn kho và đơn thiếu tồn kho. Đơn COD thành công được hủy sau khi kiểm tra; tài khoản và lịch sử đơn thử vẫn được lưu để đối chiếu.
-
-### Kiểm thử tích hợp tách khỏi dữ liệu demo
-
-Sau khi build JAR và khởi động MongoDB, Redis, Kafka, Mailpit, chạy:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-order-integration.ps1
-```
-
-Script khởi động bảy service tạm trên cổng `8280`–`8286`, dùng năm MongoDB riêng có tiền tố `ecommerce_it_` và một Kafka topic riêng. Nó chạy smoke API, kiểm tra email khôi phục qua Mailpit, rồi kiểm tra luồng `CONFIRMED → PROCESSING → SHIPPED → DELIVERED → FINALIZED`, số lượng tồn kho, khả năng gọi lại finalize và notification Kafka. Tài khoản role `ADMIN` chỉ được tạo trong database kiểm thử để gọi endpoint fulfillment hiện có; đây không phải chức năng quản trị cho app. Script dừng các service tạm sau khi chạy, còn database kiểm thử và log trong `.local-runtime/` được giữ để đối chiếu. Các database `ecommerce_auth`, `ecommerce_catalog`, `ecommerce_order`, `ecommerce_notification`, `ecommerce_customer` không bị thay đổi bởi bộ kiểm thử này.
-
-Để chạy thêm một instance Order Service dùng chung database kiểm thử và Kafka
-topic, gọi script với `-MultiInstance`. Instance thứ hai chạy ở cổng `8287`.
-Bộ tích hợp kiểm tra unique index bằng dữ liệu tạm trong database riêng, từ chối
-Flash Sale hết hạn mà không làm lệch tồn kho, không tạo đơn thứ hai từ cùng giỏ,
-và nhận đủ ba thông báo khi trạng thái giao hàng đổi liên tiếp:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-order-integration.ps1 -MultiInstance
-```
-
-Kịch bản phục hồi chạy riêng với `-FailureRecovery`: Order Service tạm dùng
-kết nối Catalog/Kafka không khả dụng, tạo một đơn còn `PENDING`, sau đó được
-khởi động lại với kết nối đúng. Bộ kiểm thử xác nhận đơn được giữ hàng và sự
-kiện Kafka tạo đúng một thông báo. Mỗi tùy chọn tích hợp chạy trong một lần riêng.
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-order-integration.ps1 -FailureRecovery
-```
-
-Kịch bản `-LeaseOverrun` chạy hai Order Service qua proxy Catalog ở cổng `8288`.
-Proxy giữ phản hồi giữ hàng đầu tiên 40 giây, trong khi lease của worker là 30
-giây. Riêng bài kiểm thử này đặt timeout HTTP của Order Service là 45 giây.
-Script xác nhận worker thứ hai hoàn tất đơn trước phản hồi đầu tiên, worker cũ
-không ghi đè trạng thái, tồn kho chỉ trừ một lần và Kafka chỉ lưu một thông báo:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\run-order-integration.ps1 -LeaseOverrun
-```
-
-### Tạo nhiều dữ liệu demo để xem trong Compass
-
-Chỉ chạy sau khi cả bảy service đều `UP` và đã đọc `.env` trỏ tới MongoDB Docker.
-Đặt `DEMO_SEED_PASSWORD` trong `.env` (8–72 ký tự, không commit), rồi chạy:
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\seed-demo-data.ps1 -Users 12 -OrdersPerUser 2
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\database-summary.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\validate-database.ps1
-```
-
-Seed dùng API thật: mỗi batch tạo tài khoản `demo.<batch>.uXX@example.test`,
-hai địa chỉ, ba mục wishlist, đơn COD xác nhận/hủy, một giỏ hàng còn mở cho
-mỗi tài khoản và một đơn bị từ chối vì thiếu tồn kho. `BatchId` tự sinh nên
-chạy lại sẽ tạo **thêm** dữ liệu, không ghi đè tài khoản cũ. Nếu seed lỗi giữa
-chừng, các bản ghi đã tạo vẫn được giữ; dùng batch mới để chạy lại. Không chạy
-script trên dữ liệu production. Giỏ hàng nằm trong Redis, không hiện ở Compass.
-Script từ chối chạy nếu một trong năm service dùng MongoDB không kết nối cổng
-Docker `27018` (ví dụ service cũ vẫn đang dùng MongoDB Windows `27017`).
-Script kiểm tra cuối cùng chỉ đọc dữ liệu và báo lỗi nếu có user/sản phẩm/đơn
-tham chiếu không tồn tại, địa chỉ mặc định sai hoặc reservation tồn kho lệch.
-
-### Build và test toàn bộ module
-
-```powershell
-.\gradlew.bat clean test bootJar
-```
-
-### Build Order Service
-
-```powershell
-.\gradlew.bat :order-service:bootJar
-```
-
-JAR của mỗi service nằm trong thư mục:
-
-`<service>/build/libs/`
-
-## Endpoint Routing
-
-| Prefix | Service |
-|---|---|
-| `/api/v1/auth/**`, `/api/v1/me` | auth-service |
-| `/api/v1/products/**`, `/api/v1/categories/**` | catalog-service |
-| `/api/v1/cart/**` | cart-service |
-| `/api/v1/orders/**` | order-service |
-| `/api/v1/notifications/**` | notification-service |
-| `/api/v1/addresses/**`, `/api/v1/wishlist/**` | customer-service |
-
-## Customer API
-
-Các endpoint dưới đây yêu cầu header:
-
-`Authorization: Bearer <access-token>`
-
-Mỗi tài khoản có tối đa một địa chỉ `isDefault=true`. MongoDB áp dụng unique partial index
-`unique_default_address_per_user` cho quy tắc này. Nếu database cũ đã có nhiều địa chỉ mặc định
-của cùng một người dùng, hãy sao lưu và xử lý bản ghi trùng trước khi khởi động customer-service;
-MongoDB sẽ không tạo được index khi dữ liệu đang vi phạm. Có thể kiểm tra trong database
-`ecommerce_customer` bằng:
-
-```javascript
-db.shipping_addresses.aggregate([
-  { $match: { isDefault: true } },
-  { $group: { _id: "$userId", count: { $sum: 1 }, ids: { $push: "$_id" } } },
-  { $match: { count: { $gt: 1 } } }
-])
-```
-
-| Chức năng | Endpoint |
-|---|---|
-| Danh sách/tạo địa chỉ | `GET/POST /api/v1/addresses` |
-| Sửa/xóa địa chỉ | `PUT/DELETE /api/v1/addresses/{id}` |
-| Đặt địa chỉ mặc định | `PATCH /api/v1/addresses/{id}/default` |
-| Xem wishlist | `GET /api/v1/wishlist` |
-| Thêm sản phẩm | `POST /api/v1/wishlist/items` |
-| Xóa sản phẩm | `DELETE /api/v1/wishlist/items/{productId}` |
-| Xóa wishlist | `DELETE /api/v1/wishlist` |
-
-Body thêm sản phẩm:
-
-```json
-{
-  "productId": "..."
+$backupDirectory = 'D:\PostgreSQL'
+foreach ($service in @('auth', 'catalog', 'customer', 'order', 'notification')) {
+    .\scripts\database.ps1 -Action Restore `
+        -File (Join-Path $backupDirectory "ecommerce_$service.sql") `
+        -TargetDatabase "ecommerce_$service"
 }
+.\scripts\migrate-databases.ps1
 ```
 
-## Checkout COD
+Restore từ chối ghi đè database đã có bảng. Với database đang dùng, bỏ qua nhánh
+khôi phục này. Dump giữ cả cấu trúc, dữ liệu và lịch sử Flyway; không paste toàn
+bộ SQL vào Query Tool hoặc đặt dump vào thư mục migration.
 
-### Quản lý tồn kho
+Seed mặc định tắt. Database tạo mới bằng Flyway có thể chưa có sản phẩm; Flyway
+không tự chép tám sản phẩm từ máy đang dùng. Nếu đã có bộ dữ liệu hiện tại, giữ
+nguyên các cờ seed `false` và `INVENTORY_DEMO_SEED_QUANTITY=0`. Chỉ dùng seed trên
+môi trường demo/test riêng theo [hướng dẫn dữ liệu](docs/database.md#seed-data-tách-khỏi-migration).
 
-Catalog quản lý tồn kho theo từng biến thể size và màu.
+## 5. Khởi động bảy service
 
-API kiểm tra tồn kho:
+Mở **bảy terminal riêng**, tất cả ở thư mục gốc dự án. Chạy một lệnh trong mỗi
+terminal theo thứ tự dưới đây; chờ service báo `Started ...` trước khi tiếp tục.
+Lệnh `bootRun` giữ terminal để hiển thị log, không tự thoát khi server sẵn sàng.
 
-`GET /api/v1/products/{id}/availability?size=M&color=...`
+| Thứ tự | Service | Cổng | Lệnh trong terminal riêng |
+| --- | --- | --- | --- |
+| 1 | Auth | 8081 | `.\gradlew.bat :auth-service:bootRun` |
+| 2 | Catalog | 8082 | `.\gradlew.bat :catalog-service:bootRun` |
+| 3 | Customer | 8086 | `.\gradlew.bat :customer-service:bootRun` |
+| 4 | Cart | 8083 | `.\gradlew.bat :cart-service:bootRun` |
+| 5 | Notification | 8085 | `.\gradlew.bat :notification-service:bootRun` |
+| 6 | Order | 8084 | `.\gradlew.bat :order-service:bootRun` |
+| 7 | Gateway | 8080 | `.\gradlew.bat :gateway-service:bootRun` |
 
-Dữ liệu demo được seed 20 sản phẩm cho mỗi biến thể khi chưa có bản ghi tồn kho.
+Các service PostgreSQL cũng tự kiểm tra/chạy Flyway khi khởi động bình thường.
+Worker xử lý đơn hàng và sự kiện hoạt động trong các phiên chạy này.
 
-Đối với môi trường không phải demo, thiết lập:
+## 6. Kiểm tra đã chạy thành công
 
-```env
-INVENTORY_DEMO_SEED_QUANTITY=0
-```
-
-Các thao tác giữ và hoàn tồn kho sử dụng endpoint nội bộ, yêu cầu:
-
-`X-Internal-Api-Key`
-
-Giá trị được cấu hình qua `INTERNAL_API_KEY`.
-
-### Đồng bộ Catalog Demo
-
-Catalog mẫu khớp 8 sản phẩm trong Flutter, bao gồm size và màu.
-
-Database hiện có không bị ghi đè mặc định.
-
-Đối với dữ liệu seed demo cũ, có thể sử dụng:
-
-```env
-CATALOG_SYNC_LEGACY_DEMO=true
-```
-
-Chỉ bật sau khi sao lưu và tắt lại khi hoàn thành.
-
-Không sử dụng chế độ này để di trú dữ liệu sản phẩm thật hoặc đơn hàng đang xử lý.
-
-### Trạng thái đơn hàng
-
-Khi tạo đơn:
-
-- `PENDING` / `PENDING`: Đang chờ giữ hàng.
-- `CONFIRMED` / `RESERVED`: Đã giữ hàng thành công.
-- `CANCELLED` / `REJECTED`: Không đủ hàng.
-
-Ứng dụng Flutter cần gọi:
-
-`GET /api/v1/orders/{id}`
-
-để cập nhật kết quả xử lý tồn kho.
-
-Khi Catalog hoặc Cart tạm thời gặp lỗi, worker sẽ thử lại theo cấu hình:
-
-`ORDER_INVENTORY_POLL_MS`
-
-### Hủy đơn hàng
-
-Endpoint:
-
-`PATCH /api/v1/orders/{id}/cancel`
-
-Người sở hữu đơn có thể hủy đơn ở trạng thái `PENDING` hoặc `CONFIRMED`.
-
-Sau khi yêu cầu hủy:
-
-1. Đơn chuyển sang `CANCELLED` / `RELEASE_PENDING`.
-2. Worker thực hiện hoàn tồn kho.
-3. Khi hoàn thành, `inventoryState=RELEASED`.
-4. Order Service phát `ORDER_CANCELLED` lên Kafka.
-5. Notification Service tạo thông báo hủy đơn.
-
-Nếu đơn bị hủy trong khi đang giữ hàng, hệ thống hoàn kho sau khi thao tác giữ hàng kết thúc.
-
-Hiện chưa có chức năng tự động đưa sản phẩm trở lại giỏ sau khi hủy.
-
-### Báo giá đơn hàng
-
-Endpoint:
-
-`POST /api/v1/orders/quote`
-
-Request:
-
-```json
-{
-  "shippingType": "EXPRESS"
-}
-```
-
-Response chứa:
-
-- `subtotal`
-- `shippingFee`
-- `discount`
-- `total`
-- `currency`
-
-Phí vận chuyển hiện tại:
-
-| Loại giao hàng | Phí |
-|---|---:|
-| EXPRESS | 30.000 VND |
-| STANDARD | 0 VND |
-| Nhận tại cửa hàng | 0 VND |
-
-### Tạo đơn hàng
-
-Endpoint:
-
-`POST /api/v1/orders`
-
-Header bắt buộc:
-
-`Idempotency-Key`
-
-Key dài 8–128 ký tự, chỉ bao gồm chữ, số, `_` hoặc `-`.
-
-Request:
-
-```json
-{
-  "shippingType": "EXPRESS",
-  "paymentType": "CASH_ON_DELIVERY",
-  "recipientName": "Nguyễn An",
-  "phone": "0908123456",
-  "addressLine": "12 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh"
-}
-```
-
-Cùng người dùng và cùng key sẽ trả về cùng đơn hàng.
-
-Sử dụng lại key với thông tin khác sẽ nhận HTTP `409 Conflict`.
-
-`couponCode` được kiểm tra và tính lại ở server. Các mã COD có hiệu lực được trả bởi
-`GET /api/v1/promotions`; mã không hợp lệ hoặc hết lượt sẽ bị từ chối.
-
-Một cart item chỉ được dùng cho một đơn còn hiệu lực. Nếu hai request dùng hai
-`Idempotency-Key` khác nhau để đặt cùng giỏ, request sau nhận `409 Conflict` và
-cần tải lại giỏ. Index MongoDB `active_cart_item_once` thực thi quy tắc này;
-cần xử lý dữ liệu đơn trùng cũ trước khi bật index trên database đã có dữ liệu.
-
-Trước khi khởi động phiên bản mới trên database hiện có, sao lưu database Order
-và chạy kiểm tra chỉ đọc:
+Trong terminal thứ tám, kiểm tra health của cả bảy service:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-order-cart-index.ps1 -Database ecommerce_order
+8080..8086 | ForEach-Object {
+    $port = $_
+    try {
+        $health = Invoke-RestMethod "http://localhost:$port/actuator/health" -TimeoutSec 5
+        [pscustomobject]@{ Port = $port; Status = $health.status }
+    } catch {
+        [pscustomobject]@{ Port = $port; Status = 'DOWN / chưa sẵn sàng' }
+    }
+} | Format-Table
 ```
 
-Nếu có nhóm trùng, đối soát từng đơn với trạng thái giữ hàng, voucher và thông
-báo rồi xử lý theo nghiệp vụ trước khi tạo index. Không xóa hoặc đổi trạng thái
-đơn hàng trực tiếp chỉ để vượt qua kiểm tra index.
+Kết quả mong đợi: tất cả `UP`. Kiểm tra đọc sản phẩm qua Gateway:
 
-Các phương thức thanh toán trực tuyến chưa được hỗ trợ và sẽ bị từ chối.
-
-## Phiên đăng nhập Mobile
-
-### Đăng ký và đăng nhập
-
-Endpoints:
-
-- `POST /api/v1/auth/register`
-- `POST /api/v1/auth/login`
-
-Response bao gồm:
-
-- `accessToken`
-- `tokenType`
-- `expiresIn`
-- `refreshToken`
-- `refreshExpiresIn`
-- `user`
-
-Thời gian mặc định:
-
-| Token | Thời hạn |
-|---|---|
-| Access Token | 30 phút |
-| Refresh Token | 30 ngày |
-
-Refresh token được cấu hình bằng `AUTH_REFRESH_TTL`.
-
-Chỉ lưu refresh token trong kho lưu trữ an toàn của thiết bị và không ghi token vào log.
-
-### Refresh Token
-
-Endpoint:
-
-`POST /api/v1/auth/refresh`
-
-Request:
-
-```json
-{
-  "refreshToken": "..."
-}
+```powershell
+Invoke-RestMethod 'http://localhost:8080/api/v1/products?page=0&size=20'
 ```
 
-API trả về access token và refresh token mới.
+App Flutter dùng base URL `http://localhost:8080/api/v1` khi chạy trên cùng máy.
+Android Emulator dùng `http://10.0.2.2:8080/api/v1`. Thiết bị thật dùng địa chỉ LAN
+của máy chạy backend, cùng mạng và được Windows Firewall cho phép kết nối cổng
+8080. Không dùng `localhost` của điện thoại để gọi backend trên máy tính.
 
-Refresh token cũ chỉ được sử dụng một lần.
+Các API cần đăng nhập nhận `Authorization: Bearer <accessToken>`. Xem endpoint,
+body đăng ký/đăng nhập và luồng sử dụng trong [hợp đồng Flutter API](docs/flutter-api-contract.md).
 
-Nếu nhận HTTP `401`, ứng dụng yêu cầu người dùng đăng nhập lại.
+## 7. Chạy lại và dừng dự án
 
-### Logout
+Các lần chạy sau, nếu cấu hình và migration đã chuẩn bị xong:
 
-Endpoint:
+1. Mở Docker Desktop, chạy `docker compose up -d --wait`.
+2. Mở bảy terminal và chạy lại các lệnh `bootRun` ở bước 5.
+3. Kiểm tra health và Gateway ở bước 6.
 
-`POST /api/v1/auth/logout`
+`bootRun` biên dịch mã cần thiết. Khi cập nhật mã nguồn rồi dùng script cần JAR
+như migrate/integration, chạy lại `.\gradlew.bat bootJar` để có JAR mới.
 
-Request:
+Để dừng, nhấn `Ctrl+C` ở từng terminal Java, sau đó:
 
-```json
-{
-  "refreshToken": "..."
-}
+```powershell
+docker compose stop
 ```
 
-Response: HTTP `204 No Content`.
+`stop` giữ container và dữ liệu để chạy lại. Nếu dùng `docker compose down`,
+PostgreSQL/Redis vẫn được giữ qua volume khi không thêm `-v`; Kafka và Mailpit
+hiện không gắn volume, dữ liệu trong hai container này không được giữ khi xóa
+container. Không xóa volume PostgreSQL/Redis khi cần giữ dữ liệu hiện tại.
 
-Ứng dụng cần xóa cả access token và refresh token khỏi thiết bị.
+## 8. Xem database bằng pgAdmin
 
-Access token đã phát vẫn hợp lệ cho đến khi hết hạn vì các service tự xác minh JWT.
+Đăng ký server với các giá trị sau:
 
-### Đặt lại mật khẩu
+| Thuộc tính | Giá trị |
+| --- | --- |
+| Host name/address | `127.0.0.1` |
+| Port | **`5433`** |
+| Maintenance database | `postgres` |
+| Username | `ecommerce` |
+| Password | Giá trị `POSTGRES_PASSWORD` trong `.env` đã dùng tạo volume |
 
-Gọi `POST /api/v1/auth/password-reset/request` với `{"email":"..."}`. API trả
-`204` cho cả email có và không có tài khoản. Nếu tài khoản tồn tại, mã 8 chữ số
-được gửi qua SMTP; chỉ bản băm HMAC nằm trong collection
-`ecommerce_auth.password_reset_challenges`. Mã hết hạn sau 10 phút, một mã chỉ
-dùng một lần, tối đa 5 lần nhập sai và mỗi tài khoản chỉ nhận mã mới sau 1 phút.
+| Service | Database | Schema nghiệp vụ |
+| --- | --- | --- |
+| Auth | `ecommerce_auth` | `account`, `session`, `recovery` |
+| Catalog | `ecommerce_catalog` | `product`, `inventory`, `flash_sale` |
+| Customer | `ecommerce_customer` | `customer`, `address`, `wishlist` |
+| Order | `ecommerce_order` | `ordering`, `promotion`, `payment` |
+| Notification | `ecommerce_notification` | `inbox` |
 
-Gọi `POST /api/v1/auth/password-reset/confirm` với `email`, `code`,
-`newPassword` (8–72 ký tự, gồm chữ hoa, chữ thường và số). API trả `204` khi
-thành công; mã sai, hết hạn hoặc đã dùng trả `400`. Các refresh token cũ bị
-thu hồi khi mật khẩu đổi. Access token đã phát vẫn hợp lệ tối đa 30 phút theo
-cấu hình JWT hiện tại. Khi phát hành production, đặt `PASSWORD_RESET_SECRET`
-riêng dài ít nhất 32 ký tự và dùng SMTP thật; Mailpit chỉ dùng local.
+Gateway không có database; Cart dùng Redis. Trong pgAdmin: **Refresh → Databases
+→ database service → Schemas → module → Tables → View/Edit Data → All Rows**.
+`public.flyway_schema_history` là lịch sử migration, không chứa dữ liệu nghiệp vụ.
 
-### JWT Configuration
+## 9. Sao lưu và kiểm thử
 
-Auth Service ký JWT bằng:
+Xem bảng/số dòng, kiểm tra liên kết và xuất bản sao SQL đầy đủ:
 
-`JWT_SECRET`
+```powershell
+.\scripts\database.ps1 -Action Status
+.\scripts\database.ps1 -Action Check
+.\scripts\database.ps1 -Action Backup -Directory D:\PostgreSQL
+.\scripts\database.ps1 -Action ERD -Directory docs\erd
+```
 
-Các service xác minh JWT bằng cùng secret.
+Backup cập nhật năm file `ecommerce_<service>.sql` trong thư mục đích sau khi
+khôi phục thử và đối chiếu cấu trúc/mọi dòng. Muốn giữ thêm một mốc sao lưu, chọn
+thư mục đích riêng. SQL có bảng/cột trước hàm trigger và giữ lịch sử Flyway.
 
-Thiết lập biến môi trường từ `.env.example`.
+Khi cần kiểm thử, giữ hạ tầng Docker đang `healthy` rồi chạy:
 
-Gradle `bootRun` tự đọc file `.env` ở thư mục gốc dự án.
+```powershell
+# Unit + PostgreSQL integration + Flyway, đồng thời build JAR.
+.\scripts\run-business-tests.ps1
 
-Thay secret phát triển trước khi triển khai production.
+# API integration trên bộ database tạm và các service tạm ở cổng 8280–8286.
+.\scripts\run-order-integration.ps1
+```
 
-## Ghi chú Production
+Các suite PostgreSQL/API tạo database kiểm thử riêng và tự dọn khi hoàn tất;
+không dùng `-KeepData` nếu không cần giữ để điều tra. Không chạy `smoke-api.ps1`
+như bước kiểm tra health trên dữ liệu cần giữ sạch: script đó tạo tài khoản và
+giao dịch qua API đang được trỏ tới.
 
-Dự án hiện là nền tảng Microservices trong giai đoạn phát triển.
+## 10. Lỗi thường gặp
 
-Đã có:
+| Lỗi | Cách kiểm tra/xử lý |
+| --- | --- |
+| `JAVA_HOME` trống, sai JDK hoặc không tìm được Java 21 | Trỏ `JAVA_HOME` đến JDK 21, cập nhật `PATH`, mở lại terminal và chạy hai lệnh kiểm tra Java ở bước 1. |
+| PowerShell chặn file `.ps1` | Nếu chính sách máy cho phép, chạy `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` trong terminal hiện tại rồi chạy lại script. |
+| Docker daemon/pipe không kết nối | Mở Docker Desktop, đợi engine sẵn sàng và kiểm tra `docker compose ps`. |
+| `password authentication failed for user "ecommerce"` | Kiểm tra kết nối đúng `127.0.0.1:5433`, đúng mật khẩu của volume. Sửa `.env` không tự đổi mật khẩu trong PostgreSQL đã khởi tạo. |
+| PostgreSQL `connection refused` | Kiểm tra container `postgres` đang healthy; các URL JDBC trên máy phải dùng cổng 5433, không phải cổng 5432 bên trong container. |
+| `Port ... already in use` | Dừng đúng phiên service cũ bằng `Ctrl+C`; kiểm tra PID bằng `Get-NetTCPConnection -State Listen -LocalPort 8081` với cổng đang lỗi. |
+| `Build service JARs...` hoặc không tìm thấy JAR khi migrate/test | Chạy `.\gradlew.bat bootJar` từ thư mục gốc trước khi dùng script. |
+| Flyway báo checksum/validation failed | Giữ nguyên file đã áp dụng, đối chiếu `flyway_schema_history`; thay đổi cấu trúc bằng migration mới theo [quy trình database](docs/database.md). |
+| Gateway trả lỗi kết nối service | Kiểm tra health từng service; Gateway cần các service đích đang chạy, không chỉ các container Docker. |
+| Không có sản phẩm trên database mới | Seed mặc định tắt. Chọn khôi phục bộ SQL trên database trống hoặc chuẩn bị dữ liệu trong môi trường demo riêng. |
 
-- Quản lý tồn kho theo từng biến thể.
-- Cập nhật giữ hàng nguyên tử.
-- Hủy đơn và hoàn tồn kho.
-- Xử lý bất đồng bộ với Kafka.
-- Retry cho các tác vụ nền.
-- JWT authentication.
-- Phân tách database theo service.
+Log `bootRun` nằm trong terminal service. Log migrate/integration nằm trong
+`.local-runtime/`; xem thêm log hạ tầng bằng:
 
-Các hạng mục cần hoàn thiện trước production:
+```powershell
+docker compose logs --tail 100 postgres redis kafka mailpit
+```
 
-- Kiểm tra thêm rollback giữ hàng khi hai lần gọi Catalog của cùng đơn chồng lấn và một lần lỗi sau khi đã giữ một phần; cần bảo đảm lần rollback không giải phóng reservation của lần khác.
-- Transactional Outbox cho Kafka.
-- Retry và Dead Letter Topic.
-- Distributed Tracing.
-- Rate Limiting tại Gateway.
-- Secret Management.
-- Thu hồi access token tức thời nếu nghiệp vụ yêu cầu.
-- SMTP gửi email production và giám sát giao hàng email.
+## Tài liệu và tổ chức mã nguồn
 
-Flutter chế độ API thật dùng luồng email → mã khôi phục → mật khẩu mới; chế độ
-demo dùng mã thử `12345678` và được ghi rõ trên màn hình.
+- [Hợp đồng Flutter API](docs/flutter-api-contract.md).
+- [Luồng nghiệp vụ, database, Flyway và backup/restore](docs/database.md).
+- ERD: [Auth](docs/erd/auth.md), [Catalog](docs/erd/catalog.md),
+  [Customer](docs/erd/customer.md), [Order](docs/erd/order.md),
+  [Notification](docs/erd/notification.md).
+
+Giữ microservices, database per service, schema per module và Java package theo
+feature. `shared-events` chứa kiểu sự kiện dùng chung; `shared-kernel` chứa
+security/error và fixture kiểm thử. Thay đổi cấu trúc bằng migration mới trong
+service sở hữu dữ liệu, không sửa các V1/V2 đã áp dụng. `build/`, `bin/` và
+`.gradle/` là output/cache được tạo lại khi build hoặc mở IDE.

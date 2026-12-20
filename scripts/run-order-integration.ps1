@@ -1,8 +1,9 @@
-﻿param(
+param(
     [ValidateRange(1024, 64992)][int]$PortBase = 8280,
     [switch]$MultiInstance,
     [switch]$FailureRecovery,
-    [switch]$LeaseOverrun
+    [switch]$LeaseOverrun,
+    [switch]$KeepData
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,7 @@ $serviceNames = @('gateway', 'auth', 'catalog', 'cart', 'order', 'notification',
 $lastOffset = if ($MultiInstance -or $LeaseOverrun) { 7 } else { 6 }
 $lastPortOffset = if ($LeaseOverrun) { 8 } else { $lastOffset }
 $started = New-Object System.Collections.Generic.List[object]
+$createdDatabases = [Collections.Generic.List[object]]::new()
 
 if (($MultiInstance -and $FailureRecovery) -or ($LeaseOverrun -and ($MultiInstance -or $FailureRecovery))) {
     throw 'Chạy MultiInstance, FailureRecovery và LeaseOverrun trong các lần riêng.'
@@ -21,7 +23,7 @@ if (($MultiInstance -and $FailureRecovery) -or ($LeaseOverrun -and ($MultiInstan
 
 Push-Location $root
 try {
-    foreach ($service in @('mongodb', 'redis', 'kafka', 'mailpit')) {
+    foreach ($service in @('postgres', 'redis', 'kafka', 'mailpit')) {
         $health = docker compose ps --format json $service | ConvertFrom-Json
         if ($LASTEXITCODE -ne 0 -or $health.Health -ne 'healthy') {
             throw "Docker service $service chua healthy."
@@ -40,11 +42,38 @@ try {
 
     $env:JWT_SECRET = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
     $env:INTERNAL_API_KEY = [guid]::NewGuid().ToString('N') + [guid]::NewGuid().ToString('N')
-    $env:AUTH_MONGODB_URI = "mongodb://127.0.0.1:27018/${prefix}_auth"
-    $env:CATALOG_MONGODB_URI = "mongodb://127.0.0.1:27018/${prefix}_catalog"
-    $env:ORDER_MONGODB_URI = "mongodb://127.0.0.1:27018/${prefix}_order"
-    $env:NOTIFICATION_MONGODB_URI = "mongodb://127.0.0.1:27018/${prefix}_notification"
-    $env:CUSTOMER_MONGODB_URI = "mongodb://127.0.0.1:27018/${prefix}_customer"
+    if ([string]::IsNullOrWhiteSpace($env:POSTGRES_PASSWORD)) {
+        $envFile = Join-Path $root '.env'
+        if (Test-Path -LiteralPath $envFile) {
+            foreach ($line in Get-Content -LiteralPath $envFile) {
+                if ($line -match '^\s*POSTGRES_PASSWORD\s*=(.*)$') {
+                    $env:POSTGRES_PASSWORD = $matches[1].Trim()
+                }
+            }
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($env:POSTGRES_PASSWORD)) { throw 'Can POSTGRES_PASSWORD trong .env hoac terminal.' }
+    foreach ($databaseService in @('auth', 'catalog', 'order', 'customer', 'notification')) {
+        docker compose exec -T postgres createdb -U ecommerce "${prefix}_$databaseService"
+        if ($LASTEXITCODE -ne 0) { throw "Khong tao duoc PostgreSQL database kiem thu $databaseService." }
+        $name = "${prefix}_$databaseService"
+        $oid = docker compose exec -T postgres psql -X -q -w -U ecommerce -d postgres -Atc "SELECT oid FROM pg_database WHERE datname='$name';"
+        if ($LASTEXITCODE -ne 0 -or -not $oid) { throw 'Cannot track test database identity.' }
+        $createdDatabases.Add([PSCustomObject]@{Name=$name; Oid=[string]$oid; Service=$databaseService})
+    }
+    $env:AUTH_DB_URL = "jdbc:postgresql://127.0.0.1:5433/${prefix}_auth"
+    $env:AUTH_DB_USERNAME = 'ecommerce'
+    $env:CATALOG_DB_URL = "jdbc:postgresql://127.0.0.1:5433/${prefix}_catalog"
+    $env:CATALOG_DB_USERNAME = 'ecommerce'
+    $env:ORDER_DB_URL = "jdbc:postgresql://127.0.0.1:5433/${prefix}_order"
+    $env:ORDER_DB_USERNAME = 'ecommerce'
+    $env:CUSTOMER_DB_URL = "jdbc:postgresql://127.0.0.1:5433/${prefix}_customer"
+    $env:CUSTOMER_DB_USERNAME = 'ecommerce'
+    $env:CATALOG_DEMO_SEED = 'true'
+    $env:FLASH_SALE_DEMO_SEED = 'true'
+    $env:PROMOTION_DEMO_SEED = 'true'
+    $env:NOTIFICATION_DB_URL = "jdbc:postgresql://127.0.0.1:5433/${prefix}_notification"
+    $env:NOTIFICATION_DB_USERNAME = 'ecommerce'
     $env:REDIS_HOST = '127.0.0.1'
     $env:REDIS_PORT = '6379'
     $env:KAFKA_BOOTSTRAP_SERVERS = '127.0.0.1:9092'
@@ -53,7 +82,6 @@ try {
     $env:ORDER_OUTBOX_POLL_MS = '1000'
     if ($LeaseOverrun) { $env:APP_HTTP_READ_TIMEOUT = '45s' }
     $env:INVENTORY_DEMO_SEED_QUANTITY = '10'
-    $env:CATALOG_SYNC_LEGACY_DEMO = 'false'
     $env:AUTH_URL = "http://127.0.0.1:$($PortBase + 1)"
     $env:CATALOG_URL = "http://127.0.0.1:$($PortBase + 2)"
     $env:CART_URL = "http://127.0.0.1:$($PortBase + 3)"
@@ -181,7 +209,8 @@ try {
     & (Join-Path $PSScriptRoot 'smoke-delivery.ps1') `
         -BaseUrl "http://127.0.0.1:$PortBase/api/v1" `
         -AuthDatabase "${prefix}_auth" -CatalogDatabase "${prefix}_catalog" -CatalogPort ($PortBase + 2)
-    Write-Output "INTEGRATION PASSED databases=${prefix}_{auth,catalog,order,notification,customer} logs=$logDirectory"
+    & (Join-Path $PSScriptRoot 'database.ps1') -Action Check -PostgresPrefix "${prefix}_"
+    Write-Output "INTEGRATION PASSED PostgreSQL=${prefix}_{auth,catalog,order,customer,notification} logs=$logDirectory"
 } finally {
     foreach ($process in $started) {
         $process.Refresh()
@@ -213,6 +242,40 @@ try {
                 }
             }
         }
+    }
+    if (-not $KeepData -and $createdDatabases.Count) {
+        $mainUsers = @{}
+        $mainTable = docker compose exec -T postgres psql -X -q -w -U ecommerce -d ecommerce_auth -Atc "SELECT COALESCE(to_regclass('account.users'),to_regclass('public.users'));"
+        if ($LASTEXITCODE -ne 0) { throw 'Cannot verify main user identities for test cleanup.' }
+        if ($mainTable -match '^(account|public)\.users$') {
+            $ids = @(docker compose exec -T postgres psql -X -q -w -U ecommerce -d ecommerce_auth -Atc "SELECT id FROM $mainTable;")
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect main user identities for test cleanup.' }
+            foreach ($id in $ids) { $mainUsers[$id] = $true }
+        }
+        $testAuth = @($createdDatabases | Where-Object Service -eq 'auth')
+        if ($testAuth.Count -eq 1) {
+            $name = $testAuth[0].Name
+            $hasUsers = docker compose exec -T postgres psql -X -q -w -U ecommerce -d $name -Atc "SELECT to_regclass('account.users');"
+            if ($LASTEXITCODE -eq 0 -and $hasUsers) {
+                $ids = @(docker compose exec -T postgres psql -X -q -w -U ecommerce -d $name -Atc 'SELECT id FROM account.users;')
+                if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect test user identities.' }
+                foreach ($id in $ids) {
+                    if ($id -notmatch '^[a-zA-Z0-9_-]+$') { throw 'Unexpected test identity.' }
+                    if (-not $mainUsers.ContainsKey($id)) {
+                        docker compose exec -T redis redis-cli DEL "cart:user:$id" | Out-Null
+                        if ($LASTEXITCODE -ne 0) { throw 'Cannot clean test carts.' }
+                    }
+                }
+            }
+        }
+        foreach ($target in $createdDatabases) {
+            if ($target.Name -cne "${prefix}_$($target.Service)" -or $target.Name -notmatch '^ecommerce_it_[a-z0-9]+_(auth|catalog|order|customer|notification)$') { throw 'Unrecognized cleanup target.' }
+            $oid = docker compose exec -T postgres psql -X -q -w -U ecommerce -d postgres -Atc "SELECT oid FROM pg_database WHERE datname='$($target.Name)';"
+            if ($LASTEXITCODE -ne 0 -or [string]$oid -cne $target.Oid) { throw 'Test database identity changed; cleanup stopped.' }
+            docker compose exec -T postgres dropdb -w -U ecommerce --force $target.Name
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot remove test database.' }
+        }
+        Write-Output "CLEANED $($createdDatabases.Count) tracked integration databases and their test carts."
     }
     Pop-Location
 }

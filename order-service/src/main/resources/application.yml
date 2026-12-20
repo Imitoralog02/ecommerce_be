@@ -1,11 +1,14 @@
 spring:
   application:
     name: order-service
-  mongodb:
-    uri: ${ORDER_MONGODB_URI:mongodb://localhost:27017/ecommerce_order}
-  data:
-    mongodb:
-      auto-index-creation: true
+  datasource:
+    url: ${ORDER_DB_URL:jdbc:postgresql://127.0.0.1:5433/ecommerce_order}
+    username: ${ORDER_DB_USERNAME:ecommerce}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    enabled: true
+    default-schema: public
+    schemas: public
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
@@ -21,7 +24,7 @@ services:
   catalog-url: ${CATALOG_URL:http://localhost:8082}
 app:
   promotion:
-    seed-demo: ${PROMOTION_DEMO_SEED:true}
+    seed-demo: ${PROMOTION_DEMO_SEED:false}
     reconcile-ms: ${PROMOTION_RECONCILE_MS:30000}
   internal-api-key: ${INTERNAL_API_KEY:change-this-development-internal-key-32-chars}
   inventory:

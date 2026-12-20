@@ -1,11 +1,14 @@
 spring:
   application:
     name: customer-service
-  mongodb:
-    uri: ${CUSTOMER_MONGODB_URI:mongodb://localhost:27017/ecommerce_customer}
-  data:
-    mongodb:
-      auto-index-creation: true
+  datasource:
+    url: ${CUSTOMER_DB_URL:jdbc:postgresql://127.0.0.1:5433/ecommerce_customer}
+    username: ${CUSTOMER_DB_USERNAME:ecommerce}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    enabled: true
+    default-schema: public
+    schemas: public
 
 server:
   port: ${PORT:8086}

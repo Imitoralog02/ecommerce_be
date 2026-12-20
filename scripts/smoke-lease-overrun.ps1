@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$BaseUrl,
     [ValidatePattern('^ecommerce_it_[A-Za-z0-9_]+_catalog$')][string]$CatalogDatabase,
     [string]$ProxyLog
@@ -45,15 +45,15 @@ $confirmed = Invoke-RestMethod -Uri "$BaseUrl/orders/$orderId" -Headers $auth -T
 if ($confirmed.status -ne 'CONFIRMED' -or $confirmed.inventoryState -ne 'RESERVED') {
     throw 'Worker cũ đã ghi đè kết quả của worker mới.'
 }
-$stockQuery = "db.inventory_variants.findOne({_id:'$($recovery.variantId)'},{available:1}).available"
-$query = "db.getSiblingDB('$CatalogDatabase').inventory_variants.countDocuments({'reservations.$orderId':{" + '$exists' + ':true}})'
+$stockQuery = "SELECT available FROM inventory.inventory_variants WHERE id = '$($recovery.variantId)'"
+$query = "SELECT COUNT(*) FROM inventory.inventory_reservations WHERE order_id = '$orderId'"
 Push-Location $root
 try {
-    $stock = docker compose exec -T mongodb mongosh --quiet $CatalogDatabase --eval $stockQuery
+    $stock = docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -Atc $stockQuery
     if ($LASTEXITCODE -ne 0 -or [int]($stock | Select-Object -Last 1) -ne ([int]$recovery.startingAvailable - 1)) {
         throw "Tồn kho sau khi lease hết hạn không đúng: $stock."
     }
-    $reservationCount = docker compose exec -T mongodb mongosh --quiet --eval $query
+    $reservationCount = docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -Atc $query
     if ($LASTEXITCODE -ne 0 -or [int]($reservationCount | Select-Object -Last 1) -ne 1) {
         throw 'Catalog không giữ đúng một reservation cho đơn.'
     }

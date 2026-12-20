@@ -2,103 +2,72 @@ package com.neora.catalog.flashsale;
 
 import com.neora.shared.error.ConflictException;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class FlashSaleAllocationServiceTest {
     private static final String ORDER = "ord_" + "a".repeat(64);
-    private final MongoTemplate mongo = mock(MongoTemplate.class);
+    private final FlashSaleAllocationRepository allocations = mock(FlashSaleAllocationRepository.class);
     private final FlashSaleRepository campaigns = mock(FlashSaleRepository.class);
-    private final FlashSaleAllocationService service = new FlashSaleAllocationService(mongo, campaigns);
-    private final FlashSale.Offer offer = new FlashSale.Offer("product-1", BigDecimal.valueOf(399_000), 2);
+    private final FlashSaleAllocationService service = new FlashSaleAllocationService(allocations, campaigns);
+    private final FlashSale.Offer offer = new FlashSale.Offer("product-1", BigDecimal.valueOf(399000), 2);
 
-    @Test
-    void quotaIsReservedWithAnAtomicConditionalUpdate() {
-        campaign();
-        FlashSaleAllocation available = allocation(2, Map.of());
-        when(mongo.findAndModify(any(Query.class), any(Update.class),
-                any(org.springframework.data.mongodb.core.FindAndModifyOptions.class), eq(FlashSaleAllocation.class)))
-                .thenReturn(available);
-        when(mongo.findAndModify(any(Query.class), any(Update.class), eq(FlashSaleAllocation.class)))
-                .thenReturn(available);
-
+    @Test void validCampaignReservesQuotaInPostgres() {
+        campaign(Instant.now().plusSeconds(3600));
+        when(allocations.createIfAbsent("sale:product-1", "sale", "product-1", 2))
+                .thenReturn(allocation(Map.of()));
         service.reserve(ORDER, "sale", "product-1", 1, offer.salePrice());
-
-        var query = org.mockito.ArgumentCaptor.forClass(Query.class);
-        var update = org.mockito.ArgumentCaptor.forClass(Update.class);
-        verify(mongo).findAndModify(query.capture(), update.capture(), eq(FlashSaleAllocation.class));
-        assertThat(query.getValue().getQueryObject().toJson()).contains("available", "reservations." + ORDER);
-        assertThat(update.getValue().getUpdateObject().toJson()).contains("-1", "reservations." + ORDER);
+        verify(allocations).reserve("sale:product-1", ORDER, 1);
     }
 
-    @Test
-    void fullQuotaRejectsSecondOrderAndRetryDoesNotChargeTwice() {
-        campaign();
-        when(mongo.findAndModify(any(Query.class), any(Update.class),
-                any(org.springframework.data.mongodb.core.FindAndModifyOptions.class), eq(FlashSaleAllocation.class)))
-                .thenReturn(allocation(0, Map.of()));
+    @Test void repositoryQuotaConflictIsReturned() {
+        campaign(Instant.now().plusSeconds(3600));
+        when(allocations.createIfAbsent(anyString(), anyString(), anyString(), anyInt())).thenReturn(allocation(Map.of()));
+        doThrow(new ConflictException("quota")).when(allocations).reserve(anyString(), anyString(), anyInt());
         assertThatThrownBy(() -> service.reserve(ORDER, "sale", "product-1", 1, offer.salePrice()))
                 .isInstanceOf(ConflictException.class);
-
-        reset(mongo);
-        when(mongo.findAndModify(any(Query.class), any(Update.class),
-                any(org.springframework.data.mongodb.core.FindAndModifyOptions.class), eq(FlashSaleAllocation.class)))
-                .thenReturn(allocation(0, Map.of(ORDER, 1)));
-        service.reserve(ORDER, "sale", "product-1", 1, offer.salePrice());
-        verify(mongo, never()).findAndModify(any(Query.class), any(Update.class), eq(FlashSaleAllocation.class));
     }
 
-    @Test
-    void releaseRestoresQuotaOnlyForMatchingReservation() {
+    @Test void releaseUsesMatchingReservation() {
         service.release(ORDER, "sale", "product-1", 1);
-        var query = org.mockito.ArgumentCaptor.forClass(Query.class);
-        var update = org.mockito.ArgumentCaptor.forClass(Update.class);
-        verify(mongo).updateFirst(query.capture(), update.capture(), eq(FlashSaleAllocation.class));
-        assertThat(query.getValue().getQueryObject().toJson()).contains("reservations." + ORDER);
-        assertThat(update.getValue().getUpdateObject().toJson()).contains("$inc", "$unset", "available");
+        verify(allocations).release("sale:product-1", ORDER, 1);
     }
 
-    @Test
-    void expiredCampaignCannotClaimANewReservation() {
-        when(campaigns.findById("sale")).thenReturn(Optional.of(new FlashSale("sale", "Sale",
-                Instant.now().minusSeconds(3600), Instant.now().minusSeconds(1), true, List.of(offer))));
-
+    @Test void expiredCampaignCannotClaimNewReservation() {
+        campaign(Instant.now().minusSeconds(1));
         assertThatThrownBy(() -> service.reserve(ORDER, "sale", "product-1", 1, offer.salePrice()))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("hết hạn");
-        verify(mongo, never()).findAndModify(any(Query.class), any(Update.class),
-                any(org.springframework.data.mongodb.core.FindAndModifyOptions.class), eq(FlashSaleAllocation.class));
+                .isInstanceOf(ConflictException.class).hasMessageContaining("hết hạn");
+        verify(allocations, never()).reserve(anyString(), anyString(), anyInt());
     }
 
-    @Test
-    void retryOfExistingReservationWorksAfterCampaignExpires() {
-        when(mongo.findById("sale:product-1", FlashSaleAllocation.class))
-                .thenReturn(allocation(0, Map.of(ORDER, 1)));
-
+    @Test void retryOfExistingReservationWorksAfterCampaignExpires() {
+        when(allocations.findById("sale:product-1")).thenReturn(Optional.of(allocation(Map.of(ORDER, 1))));
         service.reserve(ORDER, "sale", "product-1", 1, offer.salePrice());
-
         verifyNoInteractions(campaigns);
-        verify(mongo, never()).findAndModify(any(Query.class), any(Update.class), eq(FlashSaleAllocation.class));
+        verify(allocations, never()).reserve(anyString(), anyString(), anyInt());
     }
 
-    private void campaign() {
+    @Test void mismatchedRetryAndChangedPriceAreRejected() {
+        when(allocations.findById("sale:product-1")).thenReturn(Optional.of(allocation(Map.of(ORDER, 2))));
+        assertThatThrownBy(() -> service.reserve(ORDER, "sale", "product-1", 1, offer.salePrice()))
+                .isInstanceOf(ConflictException.class);
+        reset(allocations);
+        campaign(Instant.now().plusSeconds(3600));
+        assertThatThrownBy(() -> service.reserve(ORDER, "sale", "product-1", 1, BigDecimal.ONE))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Giá");
+    }
+
+    private void campaign(Instant end) {
         when(campaigns.findById("sale")).thenReturn(Optional.of(new FlashSale("sale", "Sale",
-                Instant.now().minusSeconds(3600), Instant.now().plusSeconds(3600), true, List.of(offer))));
+                Instant.now().minusSeconds(3600), end, true, List.of(offer))));
     }
-
-    private FlashSaleAllocation allocation(int available, Map<String, Integer> reservations) {
-        return new FlashSaleAllocation("sale:product-1", "sale", "product-1", 2, available, reservations);
+    private FlashSaleAllocation allocation(Map<String, Integer> holds) {
+        return new FlashSaleAllocation("sale:product-1", "sale", "product-1", 2, 2, holds);
     }
 }

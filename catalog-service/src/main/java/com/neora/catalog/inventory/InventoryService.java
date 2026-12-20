@@ -1,121 +1,83 @@
 package com.neora.catalog.inventory;
 
-import com.neora.catalog.model.Product;
+import com.neora.catalog.product.Product;
 import com.neora.catalog.flashsale.FlashSaleAllocationService;
-import com.neora.catalog.repository.ProductRepository;
-import com.neora.shared.error.ConflictException;
+import com.neora.catalog.product.ProductRepository;
 import com.neora.shared.error.NotFoundException;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
 @Service
 public class InventoryService {
-    private final MongoTemplate mongo;
+    private final InventoryRepository inventory;
     private final ProductRepository products;
     private final FlashSaleAllocationService flashSales;
 
-    public InventoryService(MongoTemplate mongo, ProductRepository products, FlashSaleAllocationService flashSales) {
-        this.mongo = mongo;
+    public InventoryService(InventoryRepository inventory, ProductRepository products, FlashSaleAllocationService flashSales) {
+        this.inventory = inventory;
         this.products = products;
         this.flashSales = flashSales;
     }
 
     public Availability availability(String productId, String size, String color) {
         validateVariant(productId, size, color);
-        InventoryVariant stock = mongo.findById(variantId(productId, size, color), InventoryVariant.class);
-        return new Availability(productId, size, color, stock == null ? 0 : stock.available());
+        InventoryVariant stock = inventory.findById(variantId(productId, size, color)).orElse(null);
+        return new Availability(productId, size, color, stock == null || !inventory.isActive(stock.id()) ? 0 : stock.available());
     }
 
+    @Transactional
     public void reserve(String orderId, List<Line> requested) {
         validateOrderId(orderId);
         List<Line> lines = normalize(requested);
-        List<SaleLine> sales = saleLines(lines);
-        try {
-            for (Line line : lines) validateVariant(line.productId(), line.size(), line.color());
-            for (Line line : lines) reserveLine(orderId, line);
-            for (SaleLine sale : sales) {
-                flashSales.reserve(orderId, sale.campaignId(), sale.productId(), sale.quantity(), sale.unitPrice());
-            }
-        } catch (RuntimeException failed) {
-            try {
-                release(orderId, lines);
-            } catch (RuntimeException releaseFailed) {
-                failed.addSuppressed(releaseFailed);
-                throw new IllegalStateException("Không thể hoàn trả tồn kho sau lỗi giữ hàng", failed);
-            }
-            throw failed;
+        inventory.lockOrder(orderId);
+        if (!inventory.prepareBatch(orderId,fingerprint(lines),lines,"RESERVED")) return;
+        for (Line line : lines) validateVariant(line.productId(), line.size(), line.color());
+        // All stock and sale quota writes share one PostgreSQL transaction. A failed
+        // request cannot release a reservation committed by an earlier request.
+        for (Line line : lines) inventory.reserve(variantId(line.productId(), line.size(), line.color()), orderId, line.quantity());
+        for (SaleLine sale : saleLines(lines)) {
+            flashSales.reserve(orderId, sale.campaignId(), sale.productId(), sale.quantity(), sale.unitPrice());
         }
     }
 
+    @Transactional
     public void release(String orderId, List<Line> requested) {
         validateOrderId(orderId);
         List<Line> lines = normalize(requested);
-        List<SaleLine> sales = saleLines(lines);
-        for (Line line : lines) {
-            String field = "reservations." + orderId;
-            mongo.updateFirst(Query.query(Criteria.where("_id").is(variantId(line.productId(), line.size(), line.color()))
-                            .and(field).is(line.quantity())),
-                    new Update().inc("available", line.quantity()).unset(field), InventoryVariant.class);
-        }
-        for (SaleLine sale : sales) {
-            flashSales.release(orderId, sale.campaignId(), sale.productId(), sale.quantity());
-        }
+        inventory.lockOrder(orderId);
+        if (!inventory.prepareBatch(orderId,fingerprint(lines),lines,"RELEASED")) return;
+        for (Line line : lines) inventory.release(variantId(line.productId(), line.size(), line.color()), orderId, line.quantity());
+        for (SaleLine sale : saleLines(lines)) flashSales.release(orderId, sale.campaignId(), sale.productId(), sale.quantity());
+        inventory.closeBatch(orderId,"RELEASED");
     }
 
+    @Transactional
     public void finalizeReservation(String orderId, List<Line> requested) {
         validateOrderId(orderId);
         List<Line> lines = normalize(requested);
-        List<SaleLine> sales = saleLines(lines);
-        for (Line line : lines) {
-            String id = variantId(line.productId(), line.size(), line.color());
-            String field = "reservations." + orderId;
-            var result = mongo.updateFirst(Query.query(Criteria.where("_id").is(id)
-                            .and(field).is(line.quantity())),
-                    new Update().unset(field), InventoryVariant.class);
-            if (result.getModifiedCount() == 0) {
-                InventoryVariant stock = mongo.findById(id, InventoryVariant.class);
-                if (stock == null) throw new NotFoundException("Không tìm thấy tồn kho của biến thể sản phẩm");
-                if (stock.reservations() != null
-                        && stock.reservations().containsKey(orderId)) {
-                    throw new ConflictException("Số lượng hàng đã giữ không khớp với đơn hàng");
-                }
-            }
-        }
-        for (SaleLine sale : sales) {
-            flashSales.finalizeReservation(orderId, sale.campaignId(), sale.productId(), sale.quantity());
-        }
+        inventory.lockOrder(orderId);
+        if (!inventory.prepareBatch(orderId,fingerprint(lines),lines,"FINALIZED")) return;
+        for (Line line : lines) inventory.finalizeReservation(variantId(line.productId(), line.size(), line.color()), orderId, line.quantity());
+        for (SaleLine sale : saleLines(lines)) flashSales.finalizeReservation(orderId, sale.campaignId(), sale.productId(), sale.quantity());
+        inventory.closeBatch(orderId,"FINALIZED");
     }
 
-    private void reserveLine(String orderId, Line line) {
-        String id = variantId(line.productId(), line.size(), line.color());
-        String field = "reservations." + orderId;
-        InventoryVariant stock = mongo.findById(id, InventoryVariant.class);
-        if (alreadyReserved(stock, orderId, line.quantity())) return;
-        if (stock != null && stock.reservations() != null && stock.reservations().containsKey(orderId)) {
-            throw new ConflictException("Đơn hàng đã giữ số lượng khác cho biến thể sản phẩm");
+    private String fingerprint(List<Line> lines) {
+        StringBuilder canonical=new StringBuilder();
+        for(var line:lines) for(String field:List.of(line.productId(),line.size(),line.color(),
+                Integer.toString(line.quantity()),line.flashSaleId()==null ? "":line.flashSaleId(),
+                line.unitPrice()==null ? "":line.unitPrice().stripTrailingZeros().toPlainString())) {
+            canonical.append(field.length()).append(':').append(field);
         }
-        Query available = Query.query(Criteria.where("_id").is(id).and("available").gte(line.quantity())
-                .and(field).exists(false));
-        InventoryVariant updated = mongo.findAndModify(available,
-                new Update().inc("available", -line.quantity()).set(field, line.quantity()), InventoryVariant.class);
-        if (updated != null || alreadyReserved(mongo.findById(id, InventoryVariant.class), orderId, line.quantity())) return;
-        throw new ConflictException("Sản phẩm đã hết hàng hoặc không đủ số lượng");
-    }
-
-    private boolean alreadyReserved(InventoryVariant stock, String orderId, int quantity) {
-        return stock != null && stock.reservations() != null
-                && Integer.valueOf(quantity).equals(stock.reservations().get(orderId));
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical.toString().getBytes(StandardCharsets.UTF_8))); }
+        catch(NoSuchAlgorithmException failure) { throw new IllegalStateException(failure); }
     }
 
     private List<Line> normalize(List<Line> requested) {
@@ -142,7 +104,7 @@ public class InventoryService {
             merged.put(id, new Line(line.productId(), line.size(), line.color(), quantity,
                     line.flashSaleId(), line.unitPrice()));
         }
-        return new ArrayList<>(merged.values());
+        return merged.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(Map.Entry::getValue).toList();
     }
 
     private List<SaleLine> saleLines(List<Line> lines) {
@@ -157,7 +119,7 @@ public class InventoryService {
             merged.put(key, new SaleLine(line.flashSaleId(), line.productId(),
                     line.quantity() + (existing == null ? 0 : existing.quantity()), line.unitPrice()));
         }
-        return new ArrayList<>(merged.values());
+        return merged.entrySet().stream().sorted(Map.Entry.comparingByKey()).map(Map.Entry::getValue).toList();
     }
 
     private void validateVariant(String productId, String size, String color) {

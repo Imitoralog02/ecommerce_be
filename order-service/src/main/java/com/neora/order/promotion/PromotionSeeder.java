@@ -4,27 +4,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
-import com.neora.order.model.Order;
-import com.neora.order.model.OrderStatus;
 
 import java.math.BigDecimal;
-import java.util.HashMap;
 import java.util.Map;
 
 @Component
 public class PromotionSeeder implements CommandLineRunner {
     private final PromotionRepository promotions;
-    private final MongoTemplate mongo;
     private final boolean enabled;
 
-    public PromotionSeeder(PromotionRepository promotions, MongoTemplate mongo,
-                           @Value("${app.promotion.seed-demo:true}") boolean enabled) {
+    public PromotionSeeder(PromotionRepository promotions,
+                           @Value("${app.promotion.seed-demo:false}") boolean enabled) {
         this.promotions = promotions;
-        this.mongo = mongo;
         this.enabled = enabled;
     }
 
@@ -50,10 +41,7 @@ public class PromotionSeeder implements CommandLineRunner {
     }
 
     private void insertIfAbsent(Promotion promotion) {
-        if (promotions.existsById(promotion.code())) {
-            upgradeLegacyDemo(promotion);
-            return;
-        }
+        if (promotions.existsById(promotion.code())) return;
         try {
             promotions.insert(promotion);
         } catch (DuplicateKeyException ignored) {
@@ -61,23 +49,4 @@ public class PromotionSeeder implements CommandLineRunner {
         }
     }
 
-    private void upgradeLegacyDemo(Promotion demo) {
-        Promotion current = promotions.findById(demo.code()).orElse(null);
-        if (current == null || current.maxUsesPerUser() != null || current.maxTotalUses() != null
-                || !current.title().equals(demo.title()) || current.type() != demo.type()
-                || current.value().compareTo(demo.value()) != 0) return;
-        Map<String, Promotion.Claim> claims = new HashMap<>();
-        Map<String, Integer> byUser = new HashMap<>();
-        for (Order order : mongo.find(Query.query(Criteria.where("couponCode").is(demo.code())
-                .and("status").nin(OrderStatus.CANCELLED, OrderStatus.ABANDONED)), Order.class)) {
-            claims.put(order.id(), new Promotion.Claim(order.userId(), order.createdAt()));
-            byUser.merge(order.userId(), 1, Integer::sum);
-        }
-        mongo.updateFirst(Query.query(Criteria.where("_id").is(demo.code())
-                        .and("maxUsesPerUser").is(null).and("maxTotalUses").is(null)),
-                new Update().set("maxTotalUses", demo.maxTotalUses())
-                        .set("maxUsesPerUser", demo.maxUsesPerUser())
-                        .set("totalUses", claims.size()).set("usedByUser", byUser)
-                        .set("claims", claims), Promotion.class);
-    }
 }

@@ -1,6 +1,6 @@
 package com.neora.catalog.config;
 
-import com.neora.catalog.dto.ProductResponse;
+import com.neora.catalog.product.ProductResponse;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.context.annotation.Bean;

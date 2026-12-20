@@ -71,6 +71,8 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
     }
 
     private String route(String path) {
+        if (matches(path,"/api/v1/admin/products") || matches(path,"/api/v1/admin/flash-sales")) return catalog;
+        if (matches(path,"/api/v1/admin/promotions")) return order;
         if (matches(path, "/api/v1/auth") || path.equals("/api/v1/me")) return auth;
         if (matches(path, "/api/v1/products") || matches(path, "/api/v1/categories")
                 || matches(path, "/api/v1/flash-sales")) return catalog;

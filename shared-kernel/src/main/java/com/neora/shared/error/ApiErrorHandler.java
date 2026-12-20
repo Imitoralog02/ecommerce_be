@@ -13,6 +13,10 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiErrorHandler {
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    ResponseEntity<ApiError> integrity(org.springframework.dao.DataIntegrityViolationException ex,HttpServletRequest request) {
+        return body(HttpStatus.CONFLICT,"DATA_CONFLICT","Dữ liệu đang được sử dụng hoặc không thỏa ràng buộc; vui lòng tải lại và kiểm tra",request,Map.of());
+    }
     @ExceptionHandler(NotFoundException.class)
     ResponseEntity<ApiError> notFound(NotFoundException ex, HttpServletRequest request) {
         return body(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage(), request, Map.of());

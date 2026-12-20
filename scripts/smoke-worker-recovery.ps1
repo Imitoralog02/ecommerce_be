@@ -1,4 +1,4 @@
-﻿param(
+param(
     [ValidateSet('Create', 'Verify')][string]$Stage,
     [string]$BaseUrl,
     [string]$OrderId,
@@ -49,10 +49,10 @@ if ($Stage -eq 'Create') {
         }
         $variantId = [BitConverter]::ToString($digest).Replace('-', '').ToLowerInvariant()
         $root = Split-Path $PSScriptRoot -Parent
-        $query = "db.inventory_variants.findOne({_id:'$variantId'},{available:1}).available"
+        $query = "SELECT available FROM inventory.inventory_variants WHERE id = '$variantId'"
         Push-Location $root
         try {
-            $stock = docker compose exec -T mongodb mongosh --quiet $CatalogDatabase --eval $query
+            $stock = docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -Atc $query
             if ($LASTEXITCODE -ne 0) { throw 'Không đọc được tồn kho kiểm thử.' }
             $startingAvailable = [int]($stock | Select-Object -Last 1)
         } finally {

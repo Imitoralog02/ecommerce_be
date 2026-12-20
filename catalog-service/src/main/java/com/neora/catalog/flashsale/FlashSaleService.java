@@ -1,8 +1,8 @@
 package com.neora.catalog.flashsale;
 
-import com.neora.catalog.dto.ProductResponse;
-import com.neora.catalog.model.Product;
-import com.neora.catalog.repository.ProductRepository;
+import com.neora.catalog.product.ProductResponse;
+import com.neora.catalog.product.Product;
+import com.neora.catalog.product.ProductRepository;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;

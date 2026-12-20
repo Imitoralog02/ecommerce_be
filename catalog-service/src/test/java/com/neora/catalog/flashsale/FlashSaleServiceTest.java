@@ -1,7 +1,7 @@
 package com.neora.catalog.flashsale;
 
-import com.neora.catalog.model.Product;
-import com.neora.catalog.repository.ProductRepository;
+import com.neora.catalog.product.Product;
+import com.neora.catalog.product.ProductRepository;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;

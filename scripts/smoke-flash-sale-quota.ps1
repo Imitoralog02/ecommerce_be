@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$BaseUrl,
     [int]$CatalogPort,
     [string]$CatalogDatabase,
@@ -22,12 +22,12 @@ $availabilityUrl = "$($BaseUrl.TrimEnd('/'))/products/$($product.id)/availabilit
 $startingStock = [int](Invoke-RestMethod -Uri $availabilityUrl).available
 if ($startingStock -lt 2) { throw 'Không đủ hàng để kiểm tra hai yêu cầu đồng thời.' }
 
-$setOne = 'db.flash_sale_allocations.updateOne({_id:''demo_week:prod_dress_wrap''},{$set:{capacity:1,available:1}})'
-$restore = 'db.flash_sale_allocations.updateOne({_id:''demo_week:prod_dress_wrap''},{$set:{capacity:20,available:20}})'
+$setOne = "UPDATE flash_sale.flash_sale_allocations SET capacity = 1, available = 1 WHERE id = 'demo_week:prod_dress_wrap'"
+$restore = "UPDATE flash_sale.flash_sale_allocations SET capacity = 20, available = 20 WHERE id = 'demo_week:prod_dress_wrap'"
 $jobs = @()
 $winner = $null
 try {
-    docker compose exec -T mongodb mongosh --quiet $CatalogDatabase --eval $setOne | Out-Null
+    docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -c $setOne | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Không đặt được hạn mức kiểm thử.' }
     $body = @{ lines = @(@{
         productId = $product.id
@@ -75,7 +75,7 @@ try {
                 -Body $body -TimeoutSec 20 | Out-Null
         } catch { Write-Warning "Không thể hoàn reservation kiểm thử: $_" }
     }
-    docker compose exec -T mongodb mongosh --quiet $CatalogDatabase --eval $restore | Out-Null
+    docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -c $restore | Out-Null
 }
 if ([int](Invoke-RestMethod -Uri $availabilityUrl).available -ne $startingStock) {
     throw 'Tồn kho chưa được hoàn sau kiểm thử đồng thời.'
@@ -84,10 +84,10 @@ Write-Output 'PASS flash sale concurrency cleanup: stock and quota restored'
 
 $expiredId = 'it_expired_' + [guid]::NewGuid().ToString('N')
 $salePrice = ([decimal]$product.price).ToString([System.Globalization.CultureInfo]::InvariantCulture)
-$insertExpired = "db.flash_sales.insertOne({_id:'$expiredId',title:'Expired integration sale',startsAt:new Date(Date.now()-7200000),endsAt:new Date(Date.now()-3600000),active:true,offers:[{productId:'$($product.id)',salePrice:NumberDecimal('$salePrice'),quota:1}]})"
-$deleteExpired = "db.flash_sales.deleteOne({_id:'$expiredId'})"
+$insertExpired = "BEGIN; INSERT INTO flash_sale.flash_sales (id,title,starts_at,ends_at,active) VALUES ('$expiredId','Expired integration sale',NOW()-INTERVAL '2 hours',NOW()-INTERVAL '1 hour',TRUE); INSERT INTO flash_sale.flash_sale_offers (campaign_id,product_id,position,sale_price,quota) VALUES ('$expiredId','$($product.id)',0,$salePrice,1); COMMIT;"
+$deleteExpired = "DELETE FROM flash_sale.flash_sales WHERE id = '$expiredId'"
 try {
-    docker compose exec -T mongodb mongosh --quiet $CatalogDatabase --eval $insertExpired | Out-Null
+    docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -c $insertExpired | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Không tạo được chiến dịch hết hạn để kiểm thử.' }
     $expiredBody = @{ lines = @(@{
         productId = $product.id; size = $size; color = $color; quantity = 1
@@ -108,5 +108,5 @@ try {
     }
     Write-Output 'PASS expired flash sale: reservation rejected without stock leak'
 } finally {
-    docker compose exec -T mongodb mongosh --quiet $CatalogDatabase --eval $deleteExpired | Out-Null
+    docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -c $deleteExpired | Out-Null
 }

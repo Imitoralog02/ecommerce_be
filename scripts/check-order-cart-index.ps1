@@ -1,70 +1,52 @@
-﻿param(
+param(
     [ValidatePattern('^[A-Za-z][A-Za-z0-9_]*$')][string]$Database = 'ecommerce_order',
     [switch]$ExerciseIndex
 )
 
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-$query = @'
-const result = db.orders.aggregate([
-  {$match: {status: {$in: ['PENDING', 'CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED']}}},
-  {$unwind: '$items'},
-  {$match: {'items.cartItemId': {$type: 'string', $ne: ''}}},
-  {$group: {_id: {userId: '$userId', cartItemId: '$items.cartItemId'}, orderIds: {$addToSet: '$_id'}}},
-  {$project: {orderIds: 1, count: {$size: '$orderIds'}}},
-  {$match: {count: {$gt: 1}}},
-  {$facet: {total: [{$count: 'value'}], examples: [{$limit: 20}]}}
-]).toArray()[0];
-print('CART_INDEX_AUDIT=' + JSON.stringify({
-  duplicateGroups: result.total.length ? result.total[0].value : 0,
-  examples: result.examples,
-  indexPresent: db.orders.getIndexes().some(index => index.name === 'active_cart_item_once')
-}));
-'@
-
-Push-Location $root
+. (Join-Path $PSScriptRoot 'postgres-tools.ps1')
+Push-Location (Split-Path $PSScriptRoot -Parent)
 try {
-    $output = @(docker compose exec -T mongodb mongosh --quiet $Database --eval $query)
-    if ($LASTEXITCODE -ne 0) { throw "Không thể kiểm tra database $Database." }
-    $line = $output | Where-Object { $_ -like 'CART_INDEX_AUDIT=*' } | Select-Object -Last 1
-    if (-not $line) { throw "MongoDB không trả kết quả kiểm tra cho $Database." }
-    $report = $line.Substring('CART_INDEX_AUDIT='.Length) | ConvertFrom-Json
+    $report = Invoke-PostgresSql $Database @'
+SELECT json_build_object(
+    'indexPresent', EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'ordering' AND indexname = 'active_cart_item_once'),
+    'duplicateGroups', (SELECT COUNT(*) FROM (
+        SELECT user_id, cart_item_id,cart_item_revision FROM ordering.order_items WHERE active AND cart_item_id IS NOT NULL
+        GROUP BY user_id, cart_item_id,cart_item_revision HAVING COUNT(DISTINCT order_id) > 1
+    ) duplicates)
+);
+'@
+    $audit = $report | ConvertFrom-Json
     Write-Output "Database: $Database"
-    Write-Output "Index active_cart_item_once: $($report.indexPresent)"
-    Write-Output "Nhóm cart item bị dùng bởi nhiều đơn còn hiệu lực: $($report.duplicateGroups)"
-    if ($report.duplicateGroups -gt 0) {
-        $report.examples | ConvertTo-Json -Depth 8
-        throw 'Cần đối soát các đơn trùng trước khi tạo unique index.'
-    }
+    Write-Output "Index active_cart_item_once: $($audit.indexPresent)"
+    Write-Output "Duplicate active cart groups: $($audit.duplicateGroups)"
+    if ($audit.duplicateGroups -gt 0) { throw 'Duplicate active cart items need reconciliation.' }
     if ($ExerciseIndex) {
-        if ($Database -notmatch '^ecommerce_it_[A-Za-z0-9_]+_order$') {
-            throw 'Chỉ thử ghi index trên database kiểm thử tích hợp.'
-        }
-        if (-not $report.indexPresent) { throw 'Unique index chưa được tạo.' }
-        $probe = @'
-const first = 'index_probe_first';
-const second = 'index_probe_second';
-let blocked = false;
-try {
-  db.orders.insertOne({_id: first, userId: 'index_probe_user', status: 'PENDING',
-    items: [{cartItemId: 'index_probe_cart'}]});
-  try {
-    db.orders.insertOne({_id: second, userId: 'index_probe_user', status: 'PENDING',
-      items: [{cartItemId: 'index_probe_cart'}]});
-  } catch (error) {
-    blocked = error.code === 11000;
-  }
-} finally {
-  db.orders.deleteMany({_id: {$in: [first, second]}});
-}
-print('CART_INDEX_BLOCKED=' + blocked);
+        if ($Database -notmatch '^ecommerce_it_[A-Za-z0-9_]+_order$') { throw 'Index write probe requires an integration database.' }
+        if (-not $audit.indexPresent) { throw 'Unique index is missing.' }
+        $null = Invoke-PostgresSql $Database @'
+BEGIN;
+INSERT INTO ordering.orders (id, user_id, status, subtotal, shipping_fee, discount, total, created_at, updated_at)
+VALUES ('index_probe_first','index_probe_user','PENDING',0,0,0,0,NOW(),NOW()),
+       ('index_probe_second','index_probe_user','PENDING',0,0,0,0,NOW(),NOW());
+INSERT INTO ordering.order_items (order_id, position, cart_item_id, product_id, quantity, unit_price, subtotal)
+VALUES ('index_probe_first',0,'index_probe_cart','probe_product',1,0,0);
+DO $probe$
+DECLARE blocked BOOLEAN := FALSE;
+BEGIN
+    BEGIN
+        INSERT INTO ordering.order_items (order_id, position, cart_item_id, product_id, quantity, unit_price, subtotal)
+        VALUES ('index_probe_second',0,'index_probe_cart','probe_product',1,0,0);
+    EXCEPTION WHEN unique_violation THEN blocked := TRUE;
+    END;
+    IF NOT blocked THEN RAISE EXCEPTION 'Unique index did not reject duplicate checkout'; END IF;
+    UPDATE ordering.orders SET status = 'CANCELLED' WHERE id = 'index_probe_first';
+    INSERT INTO ordering.order_items (order_id, position, cart_item_id, product_id, quantity, unit_price, subtotal)
+    VALUES ('index_probe_second',0,'index_probe_cart','probe_product',1,0,0);
+END;
+$probe$;
+ROLLBACK;
 '@
-        $probeOutput = @(docker compose exec -T mongodb mongosh --quiet $Database --eval $probe)
-        if ($LASTEXITCODE -ne 0 -or $probeOutput -notcontains 'CART_INDEX_BLOCKED=true') {
-            throw 'Unique index không chặn hai đơn dùng cùng cart item.'
-        }
-        Write-Output 'PASS unique index: second active order rejected'
+        Write-Output 'PASS unique index: second active order rejected; cancellation releases claim'
     }
-} finally {
-    Pop-Location
-}
+} finally { Pop-Location }

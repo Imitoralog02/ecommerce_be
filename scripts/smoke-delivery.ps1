@@ -1,4 +1,4 @@
-﻿param(
+param(
     [string]$BaseUrl = 'http://127.0.0.1:8280/api/v1',
     [ValidatePattern('^ecommerce_it_[a-z0-9_]+_auth$')][string]$AuthDatabase,
     [ValidatePattern('^ecommerce_it_[a-z0-9_]+_catalog$')][string]$CatalogDatabase,
@@ -52,17 +52,17 @@ function Wait-InventoryState {
 
 function Reservation-Count {
     param([string]$OrderId)
-    $script = "db.getSiblingDB('" + $CatalogDatabase + "').inventory_variants.countDocuments({'reservations." + $OrderId + "':{" + '$exists' + ":true}})"
-    $result = docker compose exec -T mongodb mongosh --quiet --eval $script
-    if ($LASTEXITCODE -ne 0) { throw 'Khong doc duoc reservation trong MongoDB.' }
+    $script = "SELECT COUNT(*) FROM inventory.inventory_reservations WHERE order_id = '$OrderId'"
+    $result = docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -Atc $script
+    if ($LASTEXITCODE -ne 0) { throw 'Khong doc duoc reservation trong PostgreSQL.' }
     return [int]($result | Select-Object -Last 1)
 }
 
 function Sale-Reservation-Count {
     param([string]$OrderId)
-    $script = "db.getSiblingDB('" + $CatalogDatabase + "').flash_sale_allocations.countDocuments({'reservations." + $OrderId + "':{" + '$exists' + ":true}})"
-    $result = docker compose exec -T mongodb mongosh --quiet --eval $script
-    if ($LASTEXITCODE -ne 0) { throw 'Khong doc duoc Flash Sale reservation trong MongoDB.' }
+    $script = "SELECT COUNT(*) FROM flash_sale.flash_sale_reservations WHERE order_id = '$OrderId'"
+    $result = docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -Atc $script
+    if ($LASTEXITCODE -ne 0) { throw 'Khong doc duoc Flash Sale reservation trong PostgreSQL.' }
     return [int]($result | Select-Object -Last 1)
 }
 
@@ -80,8 +80,8 @@ try {
     Invoke-Api POST '/auth/register' @{
         email = $adminEmail; password = $password; fullName = 'Integration Operator'
     } | Out-Null
-    $promote = "db.getSiblingDB('" + $AuthDatabase + "').users.updateOne({email:'" + $adminEmail + "'},{" + '$set' + ":{role:'ADMIN'}}).modifiedCount"
-    $modified = docker compose exec -T mongodb mongosh --quiet --eval $promote
+    $promote = "WITH promoted AS (UPDATE account.users SET role = 'ADMIN' WHERE email = '$adminEmail' RETURNING id) SELECT COUNT(*) FROM promoted"
+    $modified = docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $AuthDatabase -Atc $promote
     if ($LASTEXITCODE -ne 0) { throw 'Khong cap duoc quyen kiem thu trong database rieng.' }
     Assert-True ([int]($modified | Select-Object -Last 1) -eq 1) 'Tai khoan kiem thu khong duoc cap quyen.'
     $operator = Invoke-Api POST '/auth/login' @{ email = $adminEmail; password = $password }
@@ -133,7 +133,9 @@ try {
         status = 'SHIPPED'; trackingNumber = "IT-$suffix"
     } $operatorHeaders
     Assert-True ($shipped.status -eq 'SHIPPED') 'Don khong chuyen sang SHIPPED.'
-    $delivered = Invoke-Api PATCH "/orders/$($order.id)/fulfillment" @{ status = 'DELIVERED' } $operatorHeaders
+    $delivered = Invoke-Api PATCH "/orders/$($order.id)/fulfillment" @{
+        status = 'DELIVERED'; codCollection = @{ amount = $order.total; reference = "COD-$suffix" }
+    } $operatorHeaders
     Assert-True ($delivered.status -eq 'DELIVERED') 'Don khong chuyen sang DELIVERED.'
     $finalized = Wait-InventoryState $order.id 'FINALIZED' $customerHeaders
     Assert-True ($finalized.status -eq 'DELIVERED') 'Chot ton kho da doi sai trang thai don.'
@@ -176,6 +178,70 @@ try {
             "Kafka khong luu dung mot thong bao $eventType."
     }
     Write-Output 'PASS delivery notifications: all fast transitions persisted once'
+
+    $payment=Invoke-Api GET "/orders/$($order.id)/payment" $null $customerHeaders
+    [object[]]$history=Invoke-Api GET "/orders/$($order.id)/events" $null $customerHeaders
+    Assert-True ($payment.status -eq 'COLLECTED' -and $payment.amountCollected -eq $order.total) 'COD evidence was not saved.'
+    Assert-True (@($history.toStatus | Where-Object { $_ -eq 'DELIVERED' }).Count -eq 1) 'Delivery history is duplicated or missing.'
+    Write-Output 'PASS COD/history: real amount, operator and lifecycle event persisted'
+
+    # Exercise maintenance APIs on a new product in this disposable database only.
+    $denied=Invoke-WebRequest -Uri "$BaseUrl/admin/products" -Headers $customerHeaders -SkipHttpErrorCheck
+    Assert-True ([int]$denied.StatusCode -eq 403) 'Customer accessed catalog administration.'
+    $draft=@{pieceNumber="IT-$suffix";title='Managed test product';brand='Integration';category='Test';
+        subCategory='Test';price=100000;originalPrice=120000;composition='Cotton';description='Integration';
+        sizes=@('M');colors=@(@{name='Black';code='#000000'});imageType='asset';imagePath='assets/test.jpg';
+        tag='TEST';heroPiece=$false;active=$false}
+    $managed=Invoke-Api POST '/admin/products' $draft $operatorHeaders
+    $productId=$managed.id
+    Invoke-Api POST "/admin/products/$productId/variants" @{size='M';color='Black'} $operatorHeaders | Out-Null
+    $adjustHeaders=@{Authorization=$operatorHeaders.Authorization;'Idempotency-Key'="stock-$suffix"}
+    $adjustment=@{size='M';color='Black';delta=5;reason='Integration receipt'}
+    $firstReceipt=Invoke-Api POST "/admin/products/$productId/stock-adjustments" $adjustment $adjustHeaders
+    $sameReceipt=Invoke-Api POST "/admin/products/$productId/stock-adjustments" $adjustment $adjustHeaders
+    Assert-True ($firstReceipt.available -eq 5 -and $sameReceipt.available -eq 5) 'Receipt retry changed stock twice.'
+    $draft.active=$true
+    Invoke-Api PUT "/admin/products/$productId" $draft $operatorHeaders | Out-Null
+    $campaign=Invoke-Api POST '/admin/flash-sales' @{
+        title='Managed sale';startsAt=[DateTime]::UtcNow.AddMinutes(-1).ToString('o');endsAt=[DateTime]::UtcNow.AddHours(1).ToString('o');
+        active=$true;offers=@(@{productId=$productId;salePrice=80000;quota=2})
+    } $operatorHeaders
+    $coupon="IT$suffix"
+    Invoke-Api POST '/admin/promotions' @{
+        code=$coupon;title='Managed coupon';type='FIXED';value=10000;minSubtotal=0;maxDiscount=10000;
+        active=$true;maxTotalUses=10;maxUsesPerUser=1
+    } $operatorHeaders | Out-Null
+    $cart=Invoke-Api POST '/cart/items' @{productId=$productId;selectedSize='M';selectedColor='Black';quantity=1} $customerHeaders
+    $quote=Invoke-Api POST '/orders/quote' @{shippingType='STANDARD';couponCode=$coupon} $customerHeaders
+    Assert-True ($quote.total -eq 70000 -and $quote.quoteFingerprint.Length -eq 64) 'Managed sale/coupon quote is wrong.'
+    Invoke-Api PATCH "/admin/flash-sales/$($campaign.id)/active" @{active=$false} $operatorHeaders | Out-Null
+    $staleBody=@{shippingType='STANDARD';paymentType='CASH_ON_DELIVERY';recipientName='Integration';phone='0901234567';
+        addressLine='Integration Street';couponCode=$coupon;quoteFingerprint=$quote.quoteFingerprint;
+        expectedCartItems=@(@{id=$cart.items[0].id;quantity=1;revision=$cart.items[0].revision})}
+    $stale=Invoke-WebRequest -Method POST -Uri "$BaseUrl/orders" -ContentType 'application/json' -Body ($staleBody | ConvertTo-Json -Depth 10) `
+        -Headers @{Authorization=$customerHeaders.Authorization;'Idempotency-Key'="stale-$suffix"} -SkipHttpErrorCheck
+    Assert-True ([int]$stale.StatusCode -eq 409) 'Changed sale price did not require reconfirmation.'
+    $quote=Invoke-Api POST '/orders/quote' @{shippingType='STANDARD';couponCode=$coupon} $customerHeaders
+    $staleBody.quoteFingerprint=$quote.quoteFingerprint
+    $managedOrder=Invoke-Api POST '/orders' $staleBody @{Authorization=$customerHeaders.Authorization;'Idempotency-Key'="valid-$suffix"}
+    $managedOrder=Wait-InventoryState $managedOrder.id 'RESERVED' $customerHeaders
+    Invoke-Api PATCH "/orders/$($managedOrder.id)/cancel" @{} $customerHeaders | Out-Null
+    $null=Wait-InventoryState $managedOrder.id 'RELEASED' $customerHeaders
+    $void=Invoke-Api GET "/orders/$($managedOrder.id)/payment" $null $customerHeaders
+    Assert-True ($void.status -eq 'VOID') 'Cancellation did not void unpaid COD.'
+    Invoke-Api POST '/wishlist/items' @{productId=$productId} $customerHeaders | Out-Null
+    Invoke-Api DELETE '/cart' $null $customerHeaders | Out-Null
+    Invoke-Api POST '/cart/items' @{productId=$productId;selectedSize='M';selectedColor='Black';quantity=1} $customerHeaders | Out-Null
+    $draft.active=$false
+    Invoke-Api PUT "/admin/products/$productId" $draft $operatorHeaders | Out-Null
+    $unavailableCart=Invoke-Api GET '/cart' $null $customerHeaders
+    $unavailableWishlist=Invoke-Api GET '/wishlist' $null $customerHeaders
+    Assert-True (-not $unavailableCart.items[0].available -and -not $unavailableWishlist.items[0].available) 'Retired product broke cart/wishlist.'
+    Invoke-Api DELETE '/cart' $null $customerHeaders | Out-Null
+    Invoke-Api DELETE '/wishlist' $null $customerHeaders | Out-Null
+    [object[]]$movements=Invoke-Api GET "/admin/products/$productId/stock-movements" $null $operatorHeaders
+    Assert-True (@($movements.operationKey | Where-Object { $_ -eq "ADMIN:stock-$suffix" }).Count -eq 1) 'Receipt audit duplicated.'
+    Write-Output 'PASS maintenance: role, draft/variant/receipt, sale/coupon, stale quote, cancellation, unavailable items'
     Write-Output "SMOKE DELIVERY PASSED order=$($order.id) catalogDb=$CatalogDatabase"
 } finally {
     Pop-Location

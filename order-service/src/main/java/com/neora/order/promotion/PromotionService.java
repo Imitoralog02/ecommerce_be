@@ -1,19 +1,15 @@
 package com.neora.order.promotion;
 
-import com.neora.order.dto.OrderQuoteResponse;
-import com.neora.order.service.OrderPricing;
-import com.neora.order.model.Order;
-import com.neora.order.model.OrderStatus;
-import com.neora.order.repository.OrderRepository;
+import com.neora.order.ordering.OrderQuoteResponse;
+import com.neora.order.ordering.OrderPricing;
+import com.neora.order.ordering.Order;
+import com.neora.order.ordering.OrderStatus;
+import com.neora.order.ordering.OrderRepository;
 import com.neora.shared.error.ConflictException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.mongodb.core.FindAndModifyOptions;
-import org.springframework.data.mongodb.core.MongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -25,18 +21,17 @@ import java.util.Map;
 @Service
 public class PromotionService {
     private final PromotionRepository promotions;
-    private final MongoTemplate mongo;
     private final OrderRepository orders;
+    @Value("${app.workers.enabled:true}") private boolean workersEnabled=true;
 
     @Autowired
-    public PromotionService(PromotionRepository promotions, MongoTemplate mongo, OrderRepository orders) {
+    public PromotionService(PromotionRepository promotions, OrderRepository orders) {
         this.promotions = promotions;
-        this.mongo = mongo;
         this.orders = orders;
     }
 
     public PromotionService(PromotionRepository promotions) {
-        this(promotions, null, null);
+        this(promotions, null);
     }
 
     public OrderQuoteResponse quote(BigDecimal subtotal, String shippingType, String couponCode) {
@@ -67,51 +62,25 @@ public class PromotionService {
 
     public boolean claim(String userId, String orderId, String couponCode) {
         if (couponCode == null || couponCode.isBlank()) return false;
-        String code = normalize(couponCode);
-        Promotion promotion = promotions.findById(code)
+        return promotions.claim(normalize(couponCode), userId, orderId, Instant.now());
+    }
+
+    public OrderQuoteResponse quoteForCheckout(String userId,BigDecimal subtotal,String shippingType,String couponCode) {
+        if(couponCode==null || couponCode.isBlank()) return OrderPricing.quote(subtotal,shippingType,null);
+        Promotion promotion=promotions.lock(normalize(couponCode))
                 .orElseThrow(() -> new IllegalArgumentException("Mã ưu đãi không tồn tại"));
-        if (promotion.maxTotalUses() == null && promotion.maxUsesPerUser() == null) return false;
-        String claimPath = "claims." + orderId;
-        String userPath = "usedByUser." + userId;
-        Instant now = Instant.now();
-        Criteria condition = Criteria.where("_id").is(code).and("active").is(true)
-                .and(claimPath).exists(false);
-        List<Criteria> limits = new java.util.ArrayList<>();
-        limits.add(new Criteria().orOperator(Criteria.where("startsAt").is(null),
-                Criteria.where("startsAt").lte(now)));
-        limits.add(new Criteria().orOperator(Criteria.where("endsAt").is(null),
-                Criteria.where("endsAt").gt(now)));
-        if (promotion.maxTotalUses() != null) {
-            limits.add(new Criteria().orOperator(Criteria.where("totalUses").exists(false),
-                    Criteria.where("totalUses").lt(promotion.maxTotalUses())));
-        }
-        if (promotion.maxUsesPerUser() != null) {
-            limits.add(new Criteria().orOperator(Criteria.where(userPath).exists(false),
-                    Criteria.where(userPath).lt(promotion.maxUsesPerUser())));
-        }
-        condition.andOperator(limits);
-        Promotion claimed = mongo.findAndModify(Query.query(condition),
-                new Update().set(claimPath, new Promotion.Claim(userId, now))
-                        .inc("totalUses", 1).inc(userPath, 1),
-                FindAndModifyOptions.options().returnNew(true), Promotion.class);
-        if (claimed != null) return true;
-        Promotion latest = promotions.findById(code).orElse(null);
-        Promotion.Claim existing = latest == null || latest.claims() == null ? null : latest.claims().get(orderId);
-        if (existing != null && existing.userId().equals(userId)) return false;
-        throw new ConflictException("Mã ưu đãi đã hết lượt hoặc không còn hiệu lực");
+        ensureQuota(promotion,userId);
+        return apply(OrderPricing.quote(subtotal,shippingType,null),promotion,Instant.now());
     }
 
     public void release(String userId, String orderId, String couponCode) {
         if (couponCode == null || couponCode.isBlank()) return;
-        String code = normalize(couponCode);
-        mongo.updateFirst(Query.query(Criteria.where("_id").is(code)
-                        .and("claims." + orderId + ".userId").is(userId)),
-                new Update().unset("claims." + orderId).inc("totalUses", -1)
-                        .inc("usedByUser." + userId, -1), Promotion.class);
+        promotions.release(normalize(couponCode), userId, orderId);
     }
 
     @Scheduled(fixedDelayString = "${app.promotion.reconcile-ms:30000}")
     public void reconcile() {
+        if(!workersEnabled) return;
         Instant orphanCutoff = Instant.now().minusSeconds(300);
         for (Promotion promotion : promotions.findAll()) {
             if (promotion.claims() == null) continue;

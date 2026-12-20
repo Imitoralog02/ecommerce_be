@@ -40,6 +40,9 @@ out/
 .env
 **/.env
 
-# Local MongoDB migration snapshots (may contain user data)
+# Local database backups and runtime logs (may contain private data)
 /.local-db-backups/
 /.local-runtime/
+/before-postgres.archive.gz
+
+/.PROJECT_CONTEXT/

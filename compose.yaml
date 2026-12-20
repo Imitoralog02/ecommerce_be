@@ -1,17 +1,20 @@
 services:
-  mongodb:
-    image: mongo:8.0
-    container_name: ecommerce-mongodb
+  postgres:
+    image: postgres:17
+    container_name: ecommerce-postgres
     restart: unless-stopped
     environment:
-      MONGO_INITDB_DATABASE: ecommerce
+      POSTGRES_DB: ecommerce_auth
+      POSTGRES_USER: ecommerce
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
-      - "127.0.0.1:27018:27017"
+      - "127.0.0.1:5433:5432"
     volumes:
-      - mongodb_data:/data/db
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/01-create-business-databases.sql:/docker-entrypoint-initdb.d/01-business.sql:ro
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
-      interval: 10s
+      test: ["CMD-SHELL", "pg_isready -U ecommerce -d ecommerce_auth"]
+      interval: 5s
       timeout: 5s
       retries: 10
 
@@ -70,5 +73,5 @@ services:
       retries: 5
 
 volumes:
-  mongodb_data:
+  postgres_data:
   redis_data:
