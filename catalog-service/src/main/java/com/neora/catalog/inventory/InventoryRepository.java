@@ -42,7 +42,8 @@ public class InventoryRepository {
             Map<String,Integer> expectedStock = new TreeMap<>();
             Map<String,Integer> expectedSale = new TreeMap<>();
             for (var line : lines) {
-                expectedStock.put(InventoryService.variantId(line.productId(),line.size(),line.color()),line.quantity());
+                expectedStock.put(findIdByVariant(line.productId(),line.size(),line.color())
+                        .orElseGet(() -> InventoryService.variantId(line.productId(),line.size(),line.color())),line.quantity());
                 if (line.flashSaleId()!=null) expectedSale.merge(line.flashSaleId()+":"+line.productId(),line.quantity(),Integer::sum);
             }
             Map<String,Integer> actualStock = new TreeMap<>();
@@ -123,6 +124,13 @@ public class InventoryRepository {
     }
 
     public Optional<InventoryVariant> findById(String id) { return find(id, false); }
+
+    // Imported stock can have an opaque ID. The unique business key is the
+    // product/size/color tuple, not the format of its surrogate identifier.
+    public Optional<String> findIdByVariant(String productId, String size, String color) {
+        return jdbc.query("SELECT id FROM inventory.inventory_variants WHERE product_id=? AND size=? AND color=?",
+                (rs, row) -> rs.getString("id"), productId, size, color).stream().findFirst();
+    }
 
     private Optional<InventoryVariant> find(String id, boolean lock) {
         return jdbc.query("SELECT * FROM inventory.inventory_variants WHERE id = ?" + (lock ? " FOR UPDATE" : ""),

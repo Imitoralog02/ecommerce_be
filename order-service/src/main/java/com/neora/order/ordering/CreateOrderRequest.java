@@ -16,8 +16,13 @@ public record CreateOrderRequest(
         @NotBlank @Size(max = 300) String addressLine,
         @Size(max = 32) String couponCode,
         List<@Valid ExpectedCartItem> expectedCartItems,
-        @Size(max=64) String quoteFingerprint
+        @Size(max=64) String quoteFingerprint,
+        @Size(min=1,max=200) List<@NotBlank String> cartItemIds
 ) {
+    public CreateOrderRequest(String shippingType,String paymentType,String recipientName,String phone,String addressLine,
+                              String couponCode,List<ExpectedCartItem> expectedCartItems,String quoteFingerprint) {
+        this(shippingType,paymentType,recipientName,phone,addressLine,couponCode,expectedCartItems,quoteFingerprint,null);
+    }
     public CreateOrderRequest(String shippingType,String paymentType,String recipientName,String phone,String addressLine,
                               String couponCode,List<ExpectedCartItem> expectedCartItems) {
         this(shippingType,paymentType,recipientName,phone,addressLine,couponCode,expectedCartItems,null);

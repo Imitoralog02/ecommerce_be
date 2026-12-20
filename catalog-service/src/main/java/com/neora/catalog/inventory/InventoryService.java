@@ -28,7 +28,7 @@ public class InventoryService {
 
     public Availability availability(String productId, String size, String color) {
         validateVariant(productId, size, color);
-        InventoryVariant stock = inventory.findById(variantId(productId, size, color)).orElse(null);
+        InventoryVariant stock = inventory.findById(stockId(productId, size, color)).orElse(null);
         return new Availability(productId, size, color, stock == null || !inventory.isActive(stock.id()) ? 0 : stock.available());
     }
 
@@ -41,7 +41,7 @@ public class InventoryService {
         for (Line line : lines) validateVariant(line.productId(), line.size(), line.color());
         // All stock and sale quota writes share one PostgreSQL transaction. A failed
         // request cannot release a reservation committed by an earlier request.
-        for (Line line : lines) inventory.reserve(variantId(line.productId(), line.size(), line.color()), orderId, line.quantity());
+        for (Line line : lines) inventory.reserve(stockId(line.productId(), line.size(), line.color()), orderId, line.quantity());
         for (SaleLine sale : saleLines(lines)) {
             flashSales.reserve(orderId, sale.campaignId(), sale.productId(), sale.quantity(), sale.unitPrice());
         }
@@ -53,7 +53,7 @@ public class InventoryService {
         List<Line> lines = normalize(requested);
         inventory.lockOrder(orderId);
         if (!inventory.prepareBatch(orderId,fingerprint(lines),lines,"RELEASED")) return;
-        for (Line line : lines) inventory.release(variantId(line.productId(), line.size(), line.color()), orderId, line.quantity());
+        for (Line line : lines) inventory.release(stockId(line.productId(), line.size(), line.color()), orderId, line.quantity());
         for (SaleLine sale : saleLines(lines)) flashSales.release(orderId, sale.campaignId(), sale.productId(), sale.quantity());
         inventory.closeBatch(orderId,"RELEASED");
     }
@@ -64,9 +64,14 @@ public class InventoryService {
         List<Line> lines = normalize(requested);
         inventory.lockOrder(orderId);
         if (!inventory.prepareBatch(orderId,fingerprint(lines),lines,"FINALIZED")) return;
-        for (Line line : lines) inventory.finalizeReservation(variantId(line.productId(), line.size(), line.color()), orderId, line.quantity());
+        for (Line line : lines) inventory.finalizeReservation(stockId(line.productId(), line.size(), line.color()), orderId, line.quantity());
         for (SaleLine sale : saleLines(lines)) flashSales.finalizeReservation(orderId, sale.campaignId(), sale.productId(), sale.quantity());
         inventory.closeBatch(orderId,"FINALIZED");
+    }
+
+    private String stockId(String productId, String size, String color) {
+        return inventory.findIdByVariant(productId, size, color)
+                .orElseGet(() -> variantId(productId, size, color));
     }
 
     private String fingerprint(List<Line> lines) {

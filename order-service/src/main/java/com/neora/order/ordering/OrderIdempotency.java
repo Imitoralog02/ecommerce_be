@@ -29,6 +29,8 @@ public final class OrderIdempotency {
         // Preserve historical fingerprints for clients retrying requests made before
         // quote/revision support; new fields participate only when actually supplied.
         if(request.quoteFingerprint()!=null) original+="\u0000quote:"+request.quoteFingerprint();
+        if(request.cartItemIds()!=null) original+="\u0000selected:"+request.cartItemIds().stream()
+                .sorted().collect(Collectors.joining("|"));
         if (request.expectedCartItems() == null) return digest(original);
         String items = request.expectedCartItems().stream()
                 .sorted(Comparator.comparing(CreateOrderRequest.ExpectedCartItem::id)

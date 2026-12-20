@@ -74,4 +74,27 @@ class InventoryServiceTest {
                 new InventoryService.Line("product-1", "M", "Đen", 99), line)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test void importedVariantUsesStoredIdentityThroughoutItsLifecycle() {
+        String importedId = "66d777f9-cac2-4b1c-8b82-cbcf4d52dbf8";
+        when(repository.findIdByVariant("product-1", "M", "Đen")).thenReturn(Optional.of(importedId));
+        when(repository.findById(importedId)).thenReturn(Optional.of(
+                new InventoryVariant(importedId,"product-1","M","Đen",20,java.util.Map.of())));
+        when(repository.isActive(importedId)).thenReturn(true);
+        assertThat(inventory.availability("product-1","M","Đen").available()).isEqualTo(20);
+        inventory.reserve(ORDER,List.of(line));
+        inventory.release(ORDER,List.of(line));
+        inventory.finalizeReservation(ORDER,List.of(line));
+        verify(repository).reserve(importedId,ORDER,2);
+        verify(repository).release(importedId,ORDER,2);
+        verify(repository).finalizeReservation(importedId,ORDER,2);
+    }
+
+    @Test void inactiveImportedVariantStillHasZeroAvailability() {
+        String importedId="imported-inactive";
+        when(repository.findIdByVariant("product-1","M","Đen")).thenReturn(Optional.of(importedId));
+        when(repository.findById(importedId)).thenReturn(Optional.of(
+                new InventoryVariant(importedId,"product-1","M","Đen",20,java.util.Map.of())));
+        assertThat(inventory.availability("product-1","M","Đen").available()).isZero();
+    }
 }

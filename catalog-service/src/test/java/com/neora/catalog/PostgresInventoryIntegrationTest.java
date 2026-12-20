@@ -125,15 +125,48 @@ class PostgresInventoryIntegrationTest {
     }
 
     private String seed(String productId, int quantity) {
+        return seed(productId,quantity,InventoryService.variantId(productId,"M","Black"));
+    }
+
+    private String seed(String productId, int quantity, String id) {
         ProductTestData.insert(database.jdbc(), productId);
         Product product = mock(Product.class);
         when(product.active()).thenReturn(true);
         when(product.availableSizes()).thenReturn(List.of("M"));
         when(product.colorNames()).thenReturn(List.of("Black"));
         when(products.findById(productId)).thenReturn(Optional.of(product));
-        String id = InventoryService.variantId(productId, "M", "Black");
         inventory.seed(new InventoryVariant(id, productId, "M", "Black", quantity, Map.of()));
         return id;
+    }
+
+    @Test void importedUuidStockCanBeReservedReleasedAndFinalizedWithoutRewritingHistory() {
+        String product="product-"+UUID.randomUUID();
+        String sku=seed(product,20,UUID.randomUUID().toString());
+        var lines=List.of(new InventoryService.Line(product,"M","Black",2));
+        var manager=new InventoryManagementService(inventory,products);
+        assertThat(manager.create(product,"M","Black")).isEqualTo(sku);
+        assertThat(manager.variant(product,"M","Black")).isEqualTo(sku);
+        assertThat(service.availability(product,"M","Black").available()).isEqualTo(20);
+
+        String cancelled="ord_"+UUID.randomUUID().toString().replace("-","").repeat(2);
+        service.reserve(cancelled,lines);
+        service.reserve(cancelled,lines);
+        assertThat(service.availability(product,"M","Black").available()).isEqualTo(18);
+        service.release(cancelled,lines);
+        service.release(cancelled,lines);
+        assertThat(service.availability(product,"M","Black").available()).isEqualTo(20);
+
+        String completed="ord_"+UUID.randomUUID().toString().replace("-","").repeat(2);
+        service.reserve(completed,lines);
+        service.finalizeReservation(completed,lines);
+        service.finalizeReservation(completed,lines);
+        assertThat(service.availability(product,"M","Black").available()).isEqualTo(18);
+        assertThat(database.jdbc().queryForObject(
+                "SELECT count(*) FROM inventory.inventory_variants WHERE product_id=?",Long.class,product)).isEqualTo(1);
+        assertThat(database.jdbc().queryForObject(
+                "SELECT count(*) FROM inventory.stock_movements WHERE variant_id=? AND kind='OPENING'",Long.class,sku)).isEqualTo(1);
+        assertThat(database.jdbc().queryForObject(
+                "SELECT sum(delta_available) FROM inventory.stock_movements WHERE variant_id=?",Long.class,sku)).isEqualTo(18);
     }
 
     @Test void releaseBeforeReservePersistsTombstoneAndBlocksLateRequest() {

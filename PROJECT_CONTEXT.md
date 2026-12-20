@@ -1,7 +1,64 @@
 # Project context
 
-Updated: 2026-12-18
+Updated: 2026-12-21
 Repository: D:\app\srcvscode\ecommerce_be
+
+## Selected-item cart checkout (2026-12-21)
+
+User requested a product-only scrolling cart, individual checkboxes and fixed
+price panel. Implemented in separate Flutter repo; its context has UI/state paths.
+Frontend sends selected cartItemIds on quote/create, shows only selected checkout
+lines and retains unpurchased cart rows after success. Buy Now selects its variant.
+
+Order API now accepts optional cartItemIds on OrderQuoteRequest/CreateOrderRequest.
+OrderService filters the authenticated cart before pricing, quote fingerprint,
+expected quantity/revision validation and order persistence. Null keeps earlier
+client behavior; empty/duplicate/unknown selections cannot fall back to all items.
+Unselected unavailable rows do not block the chosen subset. OrderIdempotency binds
+provided selection order-independently while preserving old fingerprints when
+omitted. Existing worker cleanup already removes only purchased ID/revision rows.
+No database migration or schema change required.
+
+Changed ordering/OrderQuoteRequest.java, CreateOrderRequest.java, OrderService.java,
+OrderIdempotency.java; added OrderSelectionTest.java. Updated
+ docs/flutter-api-contract.md. 53 Order tests passed with no skips, including
+Postgres tests against disposable databases; bootJar built. Frontend all 167 tests
+passed, analyze clean and APK built. Replaced only Java Order listener on 8084
+with tested JAR and verified health UP; Gateway/Catalog left running. Runtime PID
+and logs are in frontend ignored .dart_tool/cart-selection. No real order/account
+mutations for testing. No commit/PR. Preserve earlier inventory fixes. Next:
+install the new frontend APK/restart app and check chosen-item checkout on device.
+
+## Stock lookup fix for imported catalog (2026-12-19)
+
+New 25 products were incorrectly reported sold out because the frontend import
+script assigned UUID variant IDs; InventoryService only looked up canonical
+IDs. Existing 90 rows had stock 20. Fixed lookup to resolve the persisted variant
+identity by unique product/size/color, keeping UUIDs, balances, reservations and
+append-only stock history intact. No application database data rewrite/reseed.
+
+Changed catalog inventory InventoryRepository (findIdByVariant and legacy batch
+matching), InventoryService (availability/reserve/release/finalize), and
+InventoryManagementService (create/lookup reuses existing identity). Added unit
+regressions for imported/inactive variants and a PostgreSQL lifecycle regression
+for availability/reserve/retry/release/finalize/idempotent variant creation with
+a UUID identity and balanced ledger. 37 Catalog tests passed, no skips; all DB
+integration tests used disposable databases through PostgresTestDatabase.
+:catalog-service:bootJar passed. Existing main data was not used for test writes.
+
+Replaced only Catalog's Java listener at 8082 with the tested JAR after temporary
+API verification on loopback 8382. Gateway 8080 remained running. Verified all
+90 new variants through the live Gateway return available=20; DB total stock
+remains 1800. Main catalog process/logs are recorded in the frontend's ignored
+.dart_tool/stock-fix. Temporary verification process stopped. Other services and
+infrastructure remain running. No real purchase/order mutation was performed.
+
+Frontend tools/catalog/build-catalog.mjs and import-products.sql now generate
+canonical IDs for future imports; verified the SQL in a separate disposable DB
+(90 canonical IDs, idempotent rerun preserves stock changes), then dropped that
+verified temporary database. No Flutter app source/APK change was needed. Both
+repo whitespace checks pass. No commit/PR. Next: reopen product/cart in app to
+refresh availability; use a disposable account for live checkout if requested.
 
 ## Catalog expansion (2026-12-19)
 

@@ -116,6 +116,21 @@ dùng cờ active và giữ snapshot đơn cũ.
 - Chế độ API thật có ô nhập mã và danh sách mã đang có từ `GET /promotions` tại checkout; app gọi `POST /orders/quote` để kiểm tra và gửi cùng mã khi tạo đơn. Màn ví voucher đọc API và chỉ cho sao chép mã, không hiển thị xu/hạng/thao tác lưu voucher giả. Màn Flash Sale đọc API. Các mã demo phức tạp, lựa chọn thanh toán mẫu, nút đánh giá/đổi trả/chat ở chi tiết đơn và tìm kiếm ảnh chưa bật. Các màn demo còn lại cần được rà theo luồng phát hành trước khi công bố ứng dụng.
 - Flutter đã dùng repository gọi API cho đăng nhập, catalog, giỏ, địa chỉ, wishlist, COD, lịch sử đơn và thông báo. Các tính năng còn lại trong danh sách này vẫn dùng mock hoặc lưu cục bộ; khi nối tiếp cần DTO/network data source và xử lý bất đồng bộ theo từng feature.
 
+## Chọn một phần sản phẩm trong giỏ
+
+- `POST /orders/quote` và `POST /orders` nhận `cartItemIds`: danh sách ID dòng giỏ
+  muốn mua (1–200 phần tử, không trùng). Nếu bỏ trường này, API giữ hành vi cũ là
+  lấy toàn bộ giỏ; danh sách rỗng không được hiểu là chọn tất cả.
+- Quote, voucher, phí giao hàng và fingerprint chỉ tính các dòng được chọn.
+  Không được tự bỏ qua dòng đã chọn nếu nó không còn trong giỏ: API trả 409 để
+  người dùng tải lại/xác nhận. Dòng chưa chọn ngừng bán không chặn đơn này.
+- `expectedCartItems` phải khớp các dòng được chọn, gồm quantity/revision hiện có;
+  `quoteFingerprint` phải thuộc đúng tập sản phẩm và mức giá đã xác nhận.
+- Lựa chọn tham gia fingerprint idempotency; đổi thứ tự cùng tập ID không tạo
+  yêu cầu khác. Client cũ không gửi trường mới vẫn tương thích.
+- Đơn chỉ ghi các dòng đã chọn; worker chỉ xóa các dòng đã mua theo ID/revision,
+  giữ nguyên các món chưa chọn trong giỏ. Không xóa toàn bộ giỏ để mô phỏng chọn.
+
 ## Kiểm chứng bắt buộc trước khi thay provider
 
 1. Chạy PostgreSQL, Redis, Kafka, Mailpit và các service; kiểm tra luồng qua gateway trên thiết bị/emulator.

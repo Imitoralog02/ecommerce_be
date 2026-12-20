@@ -42,7 +42,7 @@ public class OrderService {
     }
 
     public OrderQuoteResponse quote(String userId, String token, OrderQuoteRequest request) {
-        CartResponse snapshot=loadCart(token);
+        CartResponse snapshot=selectedCart(loadCart(token),request.cartItemIds());
         var quote=quote(userId,subtotal(snapshot),request.shippingType(),request.couponCode());
         return quote.withFingerprint(quoteFingerprint(snapshot,quote,request.shippingType(),request.couponCode()));
     }
@@ -53,7 +53,7 @@ public class OrderService {
         Order existing = orders.findById(orderId).orElse(null);
         if (existing != null) return repeatedRequest(existing, userId, fingerprint);
 
-        CartResponse cartResponse = loadCart(token);
+        CartResponse cartResponse = selectedCart(loadCart(token),request.cartItemIds());
         verifyExpectedCart(request, cartResponse);
         // HTTP happens before the local transaction. Promotion locking, revalidation,
         // order/items and the claim then commit or roll back together.
@@ -191,6 +191,17 @@ public class OrderService {
             throw new IllegalArgumentException("Giỏ hàng đang trống");
         }
         return response;
+    }
+
+    private CartResponse selectedCart(CartResponse snapshot,List<String> ids) {
+        if(ids==null) return snapshot; // Backward compatibility for earlier clients.
+        if(ids.isEmpty() || ids.size()>200 || ids.stream().anyMatch(id -> id==null || id.isBlank())
+                || new java.util.HashSet<>(ids).size()!=ids.size())
+            throw new IllegalArgumentException("Vui lòng chọn sản phẩm hợp lệ để thanh toán");
+        var selected=java.util.Set.copyOf(ids);
+        var items=snapshot.items().stream().filter(item -> selected.contains(item.id())).toList();
+        if(items.size()!=selected.size()) throw new ConflictException("Sản phẩm đã chọn đã thay đổi; vui lòng tải lại giỏ hàng");
+        return new CartResponse(items,BigDecimal.ZERO,BigDecimal.ZERO);
     }
 
     private void verifyExpectedCart(CreateOrderRequest request, CartResponse snapshot) {
