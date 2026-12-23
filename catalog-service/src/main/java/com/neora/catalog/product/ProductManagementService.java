@@ -21,6 +21,14 @@ public class ProductManagementService {
     public Product save(String id,Request request) {
         Product old=id==null ? null:products.findById(id).orElseThrow(() -> new NotFoundException("Không tìm thấy sản phẩm"));
         if(old!=null) jdbc.query("SELECT id FROM product.products WHERE id=? FOR UPDATE",rs -> null,id);
+        var categories=jdbc.queryForList("SELECT name FROM storefront.categories WHERE name=? FOR SHARE",request.category().trim());
+        if(categories.isEmpty())throw new IllegalArgumentException("Tạo danh mục trước khi gắn sản phẩm");
+        String image=request.imagePath();
+        if(image!=null && !image.isBlank()) {
+            if(image.startsWith("/api/v1/catalog-images/")) {
+                if(jdbc.queryForList("SELECT id FROM storefront.images WHERE id=? AND NOT archived FOR SHARE",image.substring("/api/v1/catalog-images/".length())).isEmpty())throw new NotFoundException("Ảnh catalog không tồn tại hoặc đã ẩn");
+            } else if(!image.startsWith("assets/") && !image.startsWith("https://") && !image.startsWith("http://"))throw new IllegalArgumentException("Chỉ dùng ảnh catalog công khai hoặc asset");
+        }
         if(new HashSet<>(request.sizes()).size()!=request.sizes().size()
                 || request.colors().stream().map(Color::name).distinct().count()!=request.colors().size())
             throw new IllegalArgumentException("Size/màu không được trùng");

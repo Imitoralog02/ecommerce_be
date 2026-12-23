@@ -137,3 +137,15 @@ dùng cờ active và giữ snapshot đơn cũ.
 2. Kiểm thử đầy đủ đăng nhập → thêm giỏ → quote → đặt COD → xác nhận/thiếu hàng → hủy → notification.
 3. Thử gửi lại request với cùng key, gửi đồng thời nhiều thao tác trên một giỏ, restart service giữa lúc giữ hàng, và mất kết nối catalog/cart/Kafka.
 4. Nạp tồn kho thật; `INVENTORY_DEMO_SEED_QUANTITY=20` chỉ dành cho catalog demo.
+
+## Private image uploads
+
+See [media-api.md](media-api.md) for authenticated multipart upload, private image reads, deletion, limits and Flutter integration.
+
+## Verified product reviews
+
+See [reviews-api.md](reviews-api.md) for delivered-order validation, photo consent/publication, pagination, voting and owner deletion.
+
+## Return requests
+
+See [returns-api.md](returns-api.md) for owned delivery eligibility, quantity/idempotency rules, private evidence, cancellation and audited manual admin processing.

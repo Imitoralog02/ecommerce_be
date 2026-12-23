@@ -99,8 +99,12 @@ public class OrderRepository {
     }
 
     @Transactional
-    public Order insert(Order order) {
-        actor("CUSTOMER",order.userId(),order.status()==OrderStatus.ABANDONED ? "REQUEST_ABANDONED":"ORDER_SUBMITTED");
+    public Order insert(Order order) { return insert(order,null); }
+
+    @Transactional
+    public Order insert(Order order,String administrator) {
+        if(administrator==null) actor("CUSTOMER",order.userId(),order.status()==OrderStatus.ABANDONED ? "REQUEST_ABANDONED":"ORDER_SUBMITTED");
+        else actor("ADMIN",administrator,"MANUAL_ORDER");
         jdbc.update("""
                 INSERT INTO ordering.orders (id, user_id, status, inventory_state, subtotal, shipping_fee, discount, total,
                     shipping_type, payment_type, recipient_name, phone, address_line, request_fingerprint,

@@ -13,6 +13,10 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiErrorHandler {
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    ResponseEntity<ApiError> denied(org.springframework.security.access.AccessDeniedException error,HttpServletRequest request) {return body(HttpStatus.FORBIDDEN,"FORBIDDEN",error.getMessage(),request,Map.of());}
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    ResponseEntity<ApiError> status(org.springframework.web.server.ResponseStatusException error,HttpServletRequest request) {return body(HttpStatus.valueOf(error.getStatusCode().value()),"REQUEST_ERROR",error.getReason()==null?"Yêu cầu không hợp lệ":error.getReason(),request,Map.of());}
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     ResponseEntity<ApiError> integrity(org.springframework.dao.DataIntegrityViolationException ex,HttpServletRequest request) {
         return body(HttpStatus.CONFLICT,"DATA_CONFLICT","Dữ liệu đang được sử dụng hoặc không thỏa ràng buộc; vui lòng tải lại và kiểm tra",request,Map.of());

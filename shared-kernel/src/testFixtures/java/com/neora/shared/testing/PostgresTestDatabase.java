@@ -32,7 +32,15 @@ public final class PostgresTestDatabase implements AutoCloseable {
                 System.getenv("BUSINESS_TEST_DB_PASSWORD"));
     }
 
+    public PostgresTestDatabase(String component,String targetVersion) {
+        this(component,System.getenv("BUSINESS_TEST_DB_URL"),System.getenv("BUSINESS_TEST_DB_USERNAME"),System.getenv("BUSINESS_TEST_DB_PASSWORD"),targetVersion);
+    }
+
     public PostgresTestDatabase(String component, String url, String username, String password) {
+        this(component,url,username,password,null);
+    }
+
+    private PostgresTestDatabase(String component, String url, String username, String password,String targetVersion) {
         if (!component.matches("[a-z]{1,15}")) throw new IllegalArgumentException("Invalid test component");
         database = "ecommerce_test_" + component + "_" + UUID.randomUUID().toString().replace("-", "");
         admin = new JdbcTemplate(new DriverManagerDataSource(url, username, password));
@@ -43,8 +51,10 @@ public final class PostgresTestDatabase implements AutoCloseable {
         dataSource = new DriverManagerDataSource(target, username, password);
         context = new AnnotationConfigApplicationContext();
         try {
-            Flyway.configure().dataSource(dataSource).schemas("public").defaultSchema("public")
-                    .locations("classpath:db/migration").load().migrate();
+            var migrations=Flyway.configure().dataSource(dataSource).schemas("public").defaultSchema("public")
+                    .locations("classpath:db/migration");
+            if(targetVersion!=null)migrations.target(targetVersion);
+            migrations.load().migrate();
         } catch (RuntimeException failure) {
             try { close(); } catch (RuntimeException cleanup) { failure.addSuppressed(cleanup); }
             throw failure;

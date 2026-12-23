@@ -1,348 +1,236 @@
-# Project context
+# Backend project context
 
-Updated: 2026-12-21
+Updated: 2026-12-23
 Repository: D:\app\srcvscode\ecommerce_be
+Flutter: D:\app\admin\AndroidStudioProject\ecommerce_fe
+Admin UI: D:\app\srcvscode\ecommerce_admin (not a Git repository)
 
-## Selected-item cart checkout (2026-12-21)
+## Active follow-up: acceptance and missing management
 
-User requested a product-only scrolling cart, individual checkboxes and fixed
-price panel. Implemented in separate Flutter repo; its context has UI/state paths.
-Frontend sends selected cartItemIds on quote/create, shows only selected checkout
-lines and retains unpurchased cart rows after success. Buy Now selects its variant.
+Updated:2026-12-23. User requested app↔admin acceptance and missing admin features;
+confirmed emulator first and keep existing inventory in Kho mặc định. Source work
+and functional checks are complete; deploying the new main runtime is BLOCKED on
+direct user approval, not on implementation. See frontend ACCEPTANCE_REPORT.md and
+backend docs/admin-order-warehouse-api.md for the reviewable result.
 
-Order API now accepts optional cartItemIds on OrderQuoteRequest/CreateOrderRequest.
-OrderService filters the authenticated cart before pricing, quote fingerprint,
-expected quantity/revision validation and order persistence. Null keeps earlier
-client behavior; empty/duplicate/unknown selections cannot fall back to all items.
-Unselected unavailable rows do not block the chosen subset. OrderIdempotency binds
-provided selection order-independently while preserving old fingerprints when
-omitted. Existing worker cleanup already removes only purchased ID/revision rows.
-No database migration or schema change required.
+Implemented: actor-scoped atomic UUID create/replay/recovery (Catalog V10/Order V7),
+server-priced manual COD using the existing checkout/promotion/reservation/worker
+pipeline, customer cart preservation, ADMIN/MANUAL_ORDER provenance. Catalog V11
+backfills existing available/held stock into default without changing aggregates or
+old history; warehouse balances/holds/append-only ledger/deferred conservation,
+confirmed transfer/adjust and active-warehouse guards. Auth policy covers warehouse
+routes and staff access to non-admin-prefixed order events/payment.
 
-Changed ordering/OrderQuoteRequest.java, CreateOrderRequest.java, OrderService.java,
-OrderIdempotency.java; added OrderSelectionTest.java. Updated
- docs/flutter-api-contract.md. 53 Order tests passed with no skips, including
-Postgres tests against disposable databases; bootJar built. Frontend all 167 tests
-passed, analyze clean and APK built. Replaced only Java Order listener on 8084
-with tested JAR and verified health UP; Gateway/Catalog left running. Runtime PID
-and logs are in frontend ignored .dart_tool/cart-selection. No real order/account
-mutations for testing. No commit/PR. Preserve earlier inventory fixes. Next:
-install the new frontend APK/restart app and check chosen-item checkout on device.
+React integrates manual COD quote/review/create, warehouse CRUD/stock/holds/ledger,
+role-aware menus/actions with session fences, and actor/form-scoped sessionStorage
+receipt keys (no body/PII/token). Reopening/reloading recovers committed results;
+changed body409, unknown result uses same key and offers lookup. Phone pattern
+tested with Chromium's Unicode-sets regex. Vite proxy target is optional/default8080.
 
-## Stock lookup fix for imported catalog (2026-12-19)
+Observed checks:216 backend tests (0failed/errors/skips), including concurrency and
+V10→V11 data-preserving migration;417 Flutter unit/widget tests;63 React tests,
+TypeScript/lint/build pass. Flutter analyze clean.8 real HTTP E2E groups passed on
+7 isolated services/5 DBs, including private photos/refund/review/session revocation.
+CUA browser created a test COD through quote/confirmation, observed ADMIN event then
+inventory confirmation, and checked available/held stock in default/secondary test kho.
 
-New 25 products were incorrectly reported sold out because the frontend import
-script assigned UUID variant IDs; InventoryService only looked up canonical
-IDs. Existing 90 rows had stock 20. Fixed lookup to resolve the persisted variant
-identity by unique product/size/color, keeping UUIDs, balances, reservations and
-append-only stock history intact. No application database data rewrite/reseed.
+Native full functional scenario PASSED in49sec on API35: real login/gallery,
+selected-cart checkout, admin delivery/COD, native review/shop reply, native return/
+recorded refund, support reply and inbox/read. Final log:
+.dart_tool/admin-e2e/android-functional.log.417 unit/widget tests remain green;
+latest Flutter analyze clean. Capture-mode repeats had AVD disconnects/termination;
+removed the unsupported screenshot/surface hooks from flutter-test functional mode,
+and the latest run passed with emulator still connected. No images exported; do
+not use the obsolete pull-screenshots.cjs. No physical phone/iOS/native-picker QA.
+Real FlyToCart ParentData error fixed with Stack and a regression test. Test code
+waits for enabled actions, scrolls lazy lists and creates a fresh campaign per order.
 
-Changed catalog inventory InventoryRepository (findIdByVariant and legacy batch
-matching), InventoryService (availability/reserve/release/finalize), and
-InventoryManagementService (create/lookup reuses existing identity). Added unit
-regressions for imported/inactive variants and a PostgreSQL lifecycle regression
-for availability/reserve/retry/release/finalize/idempotent variant creation with
-a UUID identity and balanced ledger. 37 Catalog tests passed, no skips; all DB
-integration tests used disposable databases through PostgresTestDatabase.
-:catalog-service:bootJar passed. Existing main data was not used for test writes.
+IMPORTANT Windows: Dart uppercases env keys. Use ORG_GRADLE_PROJECT_NEORA_E2E=true
+for test .e2e package; old mixed-case property alone produced base-package APK.
+Uppercase alias is implemented and verified with aapt. Earlier emulator tests used
+base package; do not claim all emulator app data unchanged. Normal lib/main.dart
+APK has since been rebuilt, verified as com.ecommerce.app.ecommerce_fe / NÉORA, API
+10.0.2.2:8080, installed on the test AVD preserving app storage via -r. E2E package
+removed; AVD gracefully stopped. Deliver build/app/outputs/flutter-apk/app-debug.apk,
+never the credential-bearing ignored test APK. Matching checksum sidecar restored.
 
-Replaced only Catalog's Java listener at 8082 with the tested JAR after temporary
-API verification on loopback 8382. Gateway 8080 remained running. Verified all
-90 new variants through the live Gateway return available=20; DB total stock
-remains 1800. Main catalog process/logs are recorded in the frontend's ignored
-.dart_tool/stock-fix. Temporary verification process stopped. Other services and
-infrastructure remain running. No real purchase/order mutation was performed.
+Main DBs have NOT been upgraded: Auth7/Catalog9/Customer8/Order6/Notification5.
+New source expects Catalog11/Order7 (38 migrations/64 physical tables total).
+Automatic approval review rejected replacing7 main JARs/applying migrations because
+direct rollout approval was missing. DO NOT bypass or rerun upgrade-main.ps1 before
+explicit approval. All5 main backups were restored and matched every schema/table/
+row; located .dart_tool/admin-e2e/pre-upgrade-backup. Main JARs remain unchanged.
+Host reboot at14:24 stopped old main services and emulator; main8080–8086/5174 were
+not restored by this task. Before approved rollout, refresh backup/state as needed.
 
-Frontend tools/catalog/build-catalog.mjs and import-products.sql now generate
-canonical IDs for future imports; verified the SQL in a separate disposable DB
-(90 canonical IDs, idempotent rerun preserves stock changes), then dropped that
-verified temporary database. No Flutter app source/APK change was needed. Both
-repo whitespace checks pass. No commit/PR. Next: reopen product/cart in app to
-refresh availability; use a disposable account for live checkout if requested.
+E2E services8280–8286, Redis6391 and Vite5274 were restored after reboot, by exact
+manifest/OID/container/PID guards. Test DBs/topic/group unique to run. Secrets/fixtures
+live only in ignored .dart_tool/admin-e2e/runtime/*.private.json; NEVER print them.
+Read runtime/manifest.json for current identities. Test AVD Android_15_Test uses
+emulator-5572, software SwiftShader/Vulkan off; check actual process before actions.
+Latest emulator.json records Stopped/NormalApkInstalled/TestPackageRemoved. Test
+backend/Vite remain available for review until approved main rollout and cleanup.
 
-## Catalog expansion (2026-12-19)
+All external edits used explicit file lists and current-content/hash guards; no tree
+copies, agents, resets, seeds, commits or PRs. Preserve unrelated dirty work. Backend
+Git reads need escalation in this sandbox; disable optional locks. Admin has no Git.
+ERD preview generated from E2E at .dart_tool/admin-e2e/erd-preview; main ERDs unchanged.
 
-User requested 20–30 more products and distinct detail photographs. Added 25
-new product IDs (prod_catalog_*) to the existing local ecommerce_catalog database,
-for 33 total. SQL source and regeneration instructions are maintained in the
-frontend checkout tools/catalog/README.md, products.json and import-products.sql.
-95 bundled photographs from DummyJSON, 3–4 per new product, match API cover paths.
-Frontend resolves alternate asset views by cover path; existing API/schema and
-backend application code were not changed. Original 8 products retain one photo.
+Current follow-up changed paths in this project: shared-kernel/admin/CreationRequests and PostgresTestDatabase; Catalog admin warehouses/creation lookup/config, V10/V11 and tests, create/inventory wrappers; Order admin manual/lookup/config, OrderService/Repository, V7 and tests; Auth AccountPolicyService/tests; Gateway routes; docs/admin-order-warehouse-api.md, admin-platform-api.md, database.md.
 
-Started Docker Desktop; existing local infrastructure containers resumed.
-Transactional additive SQL inserted 25 products, 90 variants, stock 20 each.
-Before/after checks confirmed original product rows and old variant stocks were
-unchanged. Existing stock-ledger trigger recorded opening stock. Repeated import
-inserted 0, retaining 33 products and 1800 available across 90 added variants.
-Do not reseed/reset this populated database. Other user/order data was untouched.
+Next after approval: verify identities/artifact hashes/current DB versions, refresh
+verified backup, load7 tested JARs and3 additive migrations, health/integrity/schema
+checks, update canonical ERDs/main runtime metadata, then clean up only tracked E2E
+resources by identity/OID guards. No money transfer, real customer messaging, external
+push, bank/carrier integration or automatic restock was performed.
 
-Launched the existing Catalog JAR temporarily on 127.0.0.1:8382; GET products
-returned 33 total/25 new and product detail returned the expected bundled cover.
-Stopped that temporary process. Normal Gateway/services were not started;
-Docker remains running. Frontend analyze clean; all 160 Flutter tests passed.
-Frontend handoff has implementation detail. No backend code migration/commit/PR.
-Next: rebuild Flutter assets and launch normal local services for device testing.
 
-## Latest frontend auth/startup fix (2026-12-18)
+## Current objective and result
 
-User requested fixing successful registration reported as failure, and blocking
-startup session restoration. Completed in the separate frontend checkout
-D:\app\admin\AndroidStudioProject\ecommerce_fe; its PROJECT_CONTEXT.md records
-implementation detail. ApiClient.registerAccount accepts registration success
-without persisting its returned tokens; unused session revocation is handled in
-the background and cannot fail registration or clear a later login. main no longer
-awaits restoration; NeoraApp starts it after the first frame via AuthViewModel,
-which updates session-bound providers/profile when restored. Offline/invalid-token
-handling retained. Deduplicated restoration, session-version fences and serialized
-secure-storage writes protect newer login/logout from late async responses.
+Implemented missing internal admin APIs and connected the existing React admin.
+User chose in-app notifications first because FCM/APNs is not configured. Keep
+NÉORA, purchasing logic, existing customer/order/catalog data and unrelated dirty
+Git changes. No commit/PR, seed/reset, automatic money transfer, external push,
+or real customer campaign/admin business writes were performed for verification.
 
-Changed frontend main.dart, core/network/{api_client,remote_repositories}.dart,
-auth_viewmodel.dart, frontend context and new auth_startup_regression_test.dart.
-All154 Flutter tests passed (16 new auth/startup tests); flutter analyze clean.
-Applied6 files using current-source SHA256 guards; actual files match tested
-staging; git diff whitespace check passed. Earlier checkout/cart/wishlist edits
-were preserved. No backend application code/main data changed, no live account
-creation/device E2E run, no commit/PR requested. Skill still absent; supplied user
-workflow followed. Ignored staging/originals/logs: .local-runtime/frontend-auth-fix
-and .local-runtime/frontend-auth-originals. Next: restart app and test normal local
-backend interaction when requested; both auth follow-ups are now completed.
+Canonical current contract: docs/admin-platform-api.md; previous customer media,
+reviews, returns and checkout contracts remain in their respective docs. New
+admin packages exist in Auth/Catalog/Customer/Order/Notification. Shared admin
+policy/audit helpers and Gateway routing updated. No new signing algorithm/key.
 
-## Previous frontend contract fix (2026-12-18)
+Auth V7: enabled/admin_scope/security_version, staff policy lock, notes/audit.
+OWNER/OPERATIONS/CATALOG/SUPPORT scopes enforced server-side. AuthenticatedUser
+adds tokenVersion with compatible3-arg constructor; JWT ver defaults0 for old
+tokens. Per-service AccountPolicyFilter checks current Auth policy by original
+Bearer, or local policy in Auth, with fail-closed503 on outage. AUTH_URL defaults
+localhost8081; configure for containers/remote topology. Grant/lock/role change
+increments security_version and revokes refresh sessions; policy rechecked after
+staff lock. No self changes or removing last active OWNER. Staff grants only
+registered accounts; no password creation/invites. Directory includes customers
+without orders and omits credentials. Batch recipient verification excludes
+disabled/non-CUSTOMER IDs and is restricted to OWNER/SUPPORT.
 
-User requested fixing checkout, wishlist and cart to match backend. Implemented
-in D:\app\admin\AndroidStudioProject\ecommerce_fe; that project's own
-PROJECT_CONTEXT.md records changed areas and verification. Backend code and main
-data were not changed. FE sends the displayed quoteFingerprint and each item's
-revision; does not silently requote before submission. On HTTP409 it refreshes
-cart/quote and waits for explicit reconfirmation. Quote races/loading guarded.
-Unavailable cart items remain removable, excluded from purchase totals, blocked
-by UI/use case/repository. Missing wishlist product keeps its productId with an
-unavailable removable row. A successful cart refresh clears stale sync errors.
-VN/EN UI labels added. Existing COD lookup/abandon recovery remains covered.
+Catalog V8/V9: standalone categories/backfill from existing product groups,
+ordered/visible/tree + cycle/use checks; rename updates product and banner
+category targets. Product management requires existing category. Soft archive
+requires inactive/no holds; restore draft, preserve rows/history. Public JPEG
+catalog uploads require publish=true and UUID key, <=8MiB/20MP/1600px, quota200
+images/200MiB per publisher. Normalizer strips source metadata. Same key/bytes
+replays, other bytes409. Gallery1–8 distinct IDs AND payloads, ordered first
+cover, image row locks prevent hide/attach race. Bound images cannot hide.
+Public URL /api/v1/catalog-images/{id}; private media cannot be catalog source.
+Banners have active/time/target/theme/order; config public contacts/stock threshold.
+Banner click endpoint stores client-reported events only; app telemetry not enabled.
 
-Staged source passed flutter analyze --no-pub and all138 tests (11 new regression
-tests). Applied19 frontend files via hash-guarded writes after clean Git baseline
-ee407b94ff265af0490ade6203f97c3154fbb74b; external-path approval succeeded. Git
-diff whitespace check passed. No physical device/live API/data mutation test run.
-Ignored staging/originals/logs are under .local-runtime/frontend-contract-fix and
-.local-runtime/frontend-contract-originals. No commit/PR requested.
-Registration/logout and startup follow-ups were completed in the latest section.
+Customer V8: review PUBLISHED/PENDING/HIDDEN/reason and shop_reply. Hidden/pending
+excluded from public list/rating/helpful/new public photo reads; admin private
+photo access retained. Owner support tickets with optional verified owned Order,
+up to5 owned ATTACHMENT/RETURN_EVIDENCE private snapshots. 50tickets/user,
+500messages/ticket,50MiB snapshot quota. UUID retries serialize, changed payload409;
+admin reply IN_PROGRESS, owner reply reopens RESOLVED. Status/priority/audit/private
+images included. No WebSocket/SLA or ticket push yet.
 
-## Prior static review (2026-12-18)
+Notification V5: DRAFT/SENT/CANCELLED campaign with recipient snapshot from Auth,
+up to5000 enabled customers, revalidate before send. No Bearer persisted/scheduler.
+Transactional campaign lock + recipient notification IDs makes concurrent/repeated
+sends create one inbox entry per recipient and retain read flags. Draft UUID
+replay recovers before directory resolution, changed payload409. read_count means
+inbox marked read, not push delivered/open. Cancel only unsent. No email/SMS/FCM.
 
-User asked what features still need improvement/fixes. Completed a static review
-of current backend and frontend at D:\app\admin\AndroidStudioProject\ecommerce_fe.
-No application source/database changed and no new business tests were executed.
-The test results below belong to earlier work, not this review.
+Order V6: order notes/audit and promotion archive. Voucher PUT only inactive,
+no claims/any historical order (case-insensitive coupon history); archive retains
+history. Flash-sale PUT only inactive and no allocation ever created; archive
+keeps old allocations/reservations for order retries. New activation rejects
+archived definitions. No manual order creation/impersonation endpoint.
+Reports use UTC range<=366days: actual orders and verified COLLECTED COD excluding
+legacy_unverified; Customer reports external REFUND_RECORDED event amounts.
+Separate DB reads, not atomic accounting/profit/bank reconciliation.
 
-Confirmed integration gaps in frontend core/network/remote_repositories.dart:
-checkout omits quoteFingerprint and item revision, and discards its last quote
-response; wishlist maps product=null through productFromApi and fails for an
-unavailable item; registration still awaits logout, whose failure propagates as
-registrationFailed after account creation. api_models.dart cartFromApi and
-CartItemEntity omit backend available/revision. main.dart awaits restoreSession
-before runApp (network timeout may delay first frame). Auth registration catch
-still reduces backend errors to one generic message. Password reset, Flash Sale,
-promotion APIs ARE now connected; do not repeat older claims that they are absent.
+## Checks and current local runtime
 
-Further improvements: auth/Gateway login rate limiting (none found in reviewed
-Java), pagination for user order/notification lists (currently unbounded SQL),
-Kafka persistent storage, client release signing (currently debug). Payment cards,
-returns, reviews, support and wallet still use mock/local repositories; distinguish
-local history/search features from missing server-backed business features.
-Next suggested work: fix checkout contract + unavailable cart/wishlist, then auth
-error/startup flows. Frontend writes require the applicable external-path approval.
-Skill remains absent at both configured paths; supplied workflow used directly.
+205 backend tests across service result XMLs pass,0 failures/errors/skips. New
+suites include real HTTP Auth policy/revocation and recipient batch SQL, downstream
+policy fail-closed, loopback campaign directory HTTP, disposable PostgreSQL
+concurrent campaign sends, private ticket snapshots/idempotency/reopen,
+review moderation/public-photo denial, category cycles, image normalization/byte
+dedup/gallery/archive, used-voucher protection, COD legacy exclusion and notes.
+Earlier full regression and final changed-module runs are logged separately;
+all DB suites create/drop whole ecommerce_test_* databases, never main fixtures.
+No temporary verification DB intentionally retained. Existing test infrastructure
+uses BUSINESS_TEST_DB_* and AUTH_TEST_DB_*, JDK21; credentials loaded silently.
 
-## Previous completed work
+All7 bootJars built; normal localhost Gateway8080, Auth8081, Catalog8082, Cart8083,
+Order8084, Notification8085, Customer8086 reloaded with verified Java listener
+identity, hidden helpers, seed flagsfalse/inventory0. Auth then reloaded once with
+final post-lock policy recheck. Health UP. Private new routes401/403 anonymously;
+public storefront banners/config/categories200/no-store through Gateway. No real
+ADMIN login/business write acceptance yet; write tests use disposable DB/HTTP
+fixtures. React admin55tests/typecheck/lint/build; Flutter results in its handoff.
 
-Latest user request (18/12): write project startup README. COMPLETE. Updated the
-existing README.md in Vietnamese with Windows/PowerShell prerequisites, .env,
-Docker infrastructure, initial build/Initialize/Flyway, separate fresh-empty
-restore path,7 explicit bootRun terminals, health/read-only catalog checks,
-Flutter connection, daily start/stop, pgAdmin, backup/test commands and common
-errors. Existing populated databases use Flyway; never restore over existing
-tables/reseed current8 products. Documented backup before new migrations and
-that smoke-api creates data; prefer isolated integration scripts for testing.
-Changed paths only README.md and this handoff in this task. No application or
-database changes. Verified13 PowerShell code examples parse,7 Gradle service
-modules/script paths exist, all Markdown links/heading/fences and whitespace pass.
-No service startup/business tests run for documentation-only work. Runtime Java
-preflight not completed; JAVA_HOME is unset in this tool environment. README
-explains configuring JDK21/JAVA_HOME. Next: follow README startup when requested.
-Skill still absent at both instructed paths; followed supplied workflow directly.
+Ignored logs/runtime/staging/backups are in Flutter .dart_tool/admin-platform*,
+including pids.json/artifact hashes, proxy-smoke.json, test-summary.json and schema
+metadata. Actual repositories are authoritative; never blindly recopy old staging
+over later fixes. No secrets in these handoffs. Approval quota transiently blocked
+build, resolved on user continuation; no current approval blocker.
 
-Previous request: rearrange the5 SQL exports so tables/columns precede functions
-and triggers, preserving restore/Flyway. COMPLETE. Changed scripts/database.ps1
-Backup generator and docs/database.md; published5 verified SQLs + README in
-D:\PostgreSQL. Main databases, app code and all26 applied migrations unchanged.
-No new migration required for export formatting. Details below.
+## Architecture and preserved behavior
 
-User explicitly authorized removing exactly 34 sample accounts/dependents, keeping
-8 products and ALL data of the remaining account, backing up first, returning
-stock/Flash Sale holds and removing unused tables/columns/code. COMPLETE on main.
-No permission question remains. No agents/commit/PR requested. Preserve extensive
-pre-existing dirty Git state; do not reset or treat all changes as this cleanup.
-The clean-code-context skill was absent at both instructed repo/Codex-home paths;
-followed supplied workflow directly. Keep secrets/private dumps out of Git/output.
+Five PostgreSQL17 databases at127.0.0.1:5433, role ecommerce, credentials in ignored
+.env. Cart/cache Redis6379; Kafka9092 lifecycle events; Mailpit local development.
+Schema-qualified JDBC, Flyway history in public. Cross-service IDs checked via
+APIs/integrity tools; no cross-DB FK or shared customer password/profile copies.
+New admin/storefront/support/inbox structures are described by generated
+docs/erd/{auth,catalog,customer,order,notification}.md, refreshed after migrations.
+Applied versions: Auth7/Catalog9/Customer8/Order6/Notification5 (35 files).
+Next versions8/10/9/7/6; NEVER rewrite applied SQL or repair checksums to hide edits.
 
-## Architecture and ownership
+Reservation batches/fingerprints/state fence late reserve/release/finalize; stock
+and sale quotas share transaction, append-only stock ledger retained. Imported
+UUID variants resolve by product/size/color, not assumed canonical ID. No stock
+rewrite/reseed: catalog previously expanded from8 to33 products with25 additions,
+90 stocked variants; source in Flutter tools/catalog. Read current data before
+maintenance; historical counts are not permission to delete/reseed anything.
 
-Seven services: Gateway8080 stateless, Auth8081, Catalog8082, Cart8083 Redis,
-Order8084, Notification8085, Customer8086. Five PostgreSQL17 Docker databases on
-127.0.0.1:5433, role ecommerce; credentials only in ignored .env. Docker access
-requires elevated tool execution on this host. Redis6379/Kafka9092/Mailpit local.
-Main application services were idle; maintenance processes stopped after work.
-Normal runtime workers remain enabled by default when services start.
+Order money equations, coupon claims, event sequence/immutability and leased outbox
+retained. COD collection + delivery + event atomic, exact amount/reference/admin
+required. Legacy unverified receipts stay honest. Cart revision/quote fingerprint
+and selected cartItemIds protect checkout; unselected rows remain. Deterministic
+retry recovery prevents accidental duplicate purchase, no silent re-quote commit.
+Customer media owner-only; review publication copies only consented owned photos;
+reviews require delivered owned variant. Returns require owned DELIVERED order,
+earliest authoritative delivery event within30days, exact quantities/variants,
+private evidence, state audit and bounded/manual external refund/exchange record.
+No automatic payment/stock/carrier side effects were introduced.
 
-- ecommerce_auth: account.users; session.refresh_sessions;
-  recovery.password_reset_challenges. Java account/session/recovery.
-- ecommerce_catalog: product.products/product_sizes/product_colors + product_details
-  runtime view; inventory.inventory_variants/inventory_reservations/
-  reservation_batches/stock_movements; flash_sale campaigns/offers/allocations/holds.
-  Java product/inventory/flashsale.
-- ecommerce_customer: customer.customer_users (lock/parent, not copied Auth profile),
-  address.shipping_addresses, wishlist.wishlist_items. Java address/wishlist.
-- ecommerce_order: ordering.orders/order_items/order_events; promotion.promotions/
-  promotion_claims; payment.cod_collections. Java ordering/fulfillment/promotion/
-  payment/integration. Fulfillment is logic, history uses the unified order_events.
-- ecommerce_notification: inbox.notifications. Java inbox/integration.
+## Maintenance and backups
 
-29 physical tables: 23 business + 6 technical (5 Flyway histories + Customer parent).
-One runtime view. FK within owning DB only; cross-service IDs checked through APIs
-and integrity tools. JDBC names are schema-qualified, Flyway default-schema public.
-PgAdmin registration is Ecommerce Local / 127.0.0.1:5433; saved native PG connections
-on5432/5434 are different servers. No pgAdmin GUI was operated. Refresh its tree.
+Use README.md, docs/database.md, scripts/database.ps1
+Initialize/Status/Check/Backup/Restore/ERD and postgres-tools.ps1. Existing populated
+main uses additive Flyway; Initialize/seed/restore over existing tables is not a
+routine update. Tests use isolated DB names/OIDs. Never remove old Redis keys just
+because their users are outside current PostgreSQL records.
 
-## Current data and preservation
+Historical cleanup17Dec removed exactly34 explicitly selected sample accounts;
+protected real account/order/dependents and immutable history stayed. Main DB OIDs
+at that checkpoint: Auth50851/Catalog51012/Customer51173/Order51321/Notification51445.
+Those are preservation references, not deletion scopes. Older verified dumps in
+D:\PostgreSQL contain5 canonical SQLs, README.txt and history-20261216.zip; they
+predate later media/review/return/admin migrations. No new backup publication was
+performed by this task. Restore only to NEW EMPTY DB and migrate/verify there.
+Do not treat old dumps as current schema or publish private backup contents.
 
-Accounts35->1, orders/markers67->1, addresses55->1, wishlist66->0, notifications87->1,
-order_events154->2, COD66->1, refresh sessions12->7. Retained account/order/full
-contents match protected before-state hashes; no new sample data inserted.
-Products8/sizes27/colors15/variants50 unchanged. Promotions3/campaigns2/offers6/
-allocations6 and definitions unchanged. Retained real order CONFIRMED/RESERVED:
-1 stock hold +1 batch, 1 item/COD, 2 historical events; legacy evidence flags stay
-honest. Do not rewrite retained snapshots or invent collection/purchase history.
+Backup generator uses pg_dump custom + pg_restore ordered readable SQL, verifies
+full restore before publication, keeps functions before triggers without parsing
+SQL bodies/data. Historical archive prefixes sample-cleanup-20261217-068eac0d and
+sql-layout-20261217-38f5c927 preserve source/restore reports. Ignore private dumps,
+tokens, local logs and .env in Git. Preserve extensive earlier dirty work.
 
-Returned34 sample stock units via8 aggregated ADJUSTMENT/MAINTENANCE ledger entries;
-original50 OPENING/MIGRATION rows remain immutable. Available965->999, held35->1,
-available+held remains1000. Flash Sale quota86->90/capacity90, holds4->0.
-Deleted5 sample Redis carts; all14 outside-group values unchanged. Do not delete
-these older keys just because their users are outside current PostgreSQL records.
-Main DB OIDs unchanged: Auth50851/Catalog51012/Customer51173/Order51321/Notification51445.
+## Remaining scope and next step
 
-## Applied Flyway and code cleanup
-
-Current versions Auth6/Catalog7/Customer4/Order5/Notification4 =26 migration files.
-All21 pre-cleanup files retain exact original SHA256; NEVER edit applied migrations,
-clean/repair checksums, or paste V1/V2 into a populated database. NEXT versions:
-Auth7/Catalog8/Customer5/Order6/Notification5, only where a change is needed.
-
-This cleanup added V6 Auth, V7 Catalog, V4 Customer, V5 Order, V4 Notification:
-removed7 retired import-receipt tables + empty migration schemas; Order removed
-3 legacy publication-marker columns and estimated_delivery_legacy + empty
-fulfillment schema. Current ETA remains DATE, event publication uses order_events.
-Old structures/data are in verified pre-cleanup dumps, not erased from backups.
-
-Removed old Order record publication fields/fulfillment read-list; constructor
-callers/tests updated. Removed retired repository publication/history queries and
-legacy coupon lookup. OrderEventRepository remains canonical history/outbox.
-Removed one-time closed-batch import from migrate-databases.ps1 and old snapshot
-compatibility mappings from postgres-tools.ps1. PromotionSeeder opt-in only inserts
-missing definitions, no upgrading/rewriting older coupons. Runtime reconciliation,
-stock ledger/event immutability/FKs, seed defaultsfalse/inventory0 remain intact.
-
-## Business behavior and limits
-
-Durable Catalog reservation batch/fingerprint/state fences late reserve/release/
-finalize retries; stock/quota share one transaction. Append-only stock ledger also
-captures direct SQL availability changes. Admin adjustment uses unique operation
-key/reason/actor; variant size/color FKs are deferred. Ordered event outbox uses
-lease/fencing/retry and broker ACK, Notification dedups event IDs; no exactly-once
-promise. Money/item totals, coupon claims and cancellation release are transactional.
-COD collection + DELIVERED + event is atomic and requires amount/reference/admin.
-
-Cart revisions fence consume; old JSON defaults0. QuoteFingerprint + expected item
-revision prevent unnoticed price/cart changes WHEN clients send them; fields remain
-optional for old clients. Idempotency checks existing order before last coupon use.
-Auth reset/session checks, unavailable cart/wishlist removal, admin product/stock/
-sale/promotion APIs, owner/admin history/payment endpoints are implemented/tested.
-Frontend is outside this repo and wasn't updated: new clients must send quote/
-revision and codCollection for DELIVERED, handle available=false.
-
-Scope excludes online payments/returns/refunds/reviews/loyalty/multiwarehouse.
-No carrier integration/pickup-location workflow/DLT replay API. Catalog rating/
-review_count/sold_count remain existing metadata, no fabricated review/sales ledger.
-
-## Backup, verification and local artifacts
-
-D:\PostgreSQL contains only5 canonical ecommerce_<service>.sql full SQL dumps,
-history-20261216.zip and README.txt. Current dumps use native pg_dump CUSTOM in
-temporary container files, then pg_restore --use-list to emit readable SQL. TOC
-reorders trigger functions + function comments/security labels immediately before
-the first trigger; ordinary functions retain original dependency placement.
-Current9 functions all return trigger, so all tables/columns precede functions.
-Reading order: SET, schemas/tables/views, data, keys/indexes, trigger functions,
-triggers/remaining FKs. No SQL body/data parsing or manual dump copies maintained.
-SET/psql directives remain for correct restore. Temporary archives cleaned in
-finally. Current5 files fully self-restored; ALL schema/every table row including
-Flyway matched main. Restore only into NEW EMPTY DB, not Query Tool.
-
-ONE history ZIP now has3046 entries: all3035 previous entries unchanged and11 new
-entries under sql-layout-20261217-38f5c927/. New entries preserve the5 pre-layout
-SQLs + old README, database-before.ps1,26 migration hashes, publication-before
-hashes and restore/Flyway verification + manifest. Earlier sample-cleanup prefix
-sample-cleanup-20261217-068eac0d/ still contains5 pre-purge full SQLs, Redis/TTL +
-fixed scope, original source snapshots, old exports and preservation/test reports.
-SHA256: 7313BAAA46148DB621F31F09332A81B858908F49D6FB0CB6A06B335FC69C1D6B.
-Updated using staging, every old/new entry SHA256 verified, atomic File.Replace.
-Private loose copies/helpers/libraries removed only after archive verification.
-Historical ZIP contains sensitive private data; do not print/unpack into Git.
-Existing ignored before-postgres.archive.gz is untouched.
-
-Ignored reports: .local-runtime/cleanup-samples-20261217-068eac0d/{verification,
-final-report,sync-report,tests,archive-manifest,archive-result}.json. Purge/Capture
-must NOT be rerun: fixed before-state guard intentionally no longer matches.
-Exact one-time procedure/scope is archived, not maintained as another app utility.
-
--137 unit/JDBC/Flyway tests passed,0 failures/errors/skips, all service JARs built.
-- Full API MultiInstance PASS202612171939530f0992 on isolated DBs, including admin
-  maintenance/COD/history/coupons/stock, integration resources cleaned.
-- Restored BEFORE5 into tracked rehearsal DBs, checked31 old table full-row hashes,
-  purged bounded34user/66order IDs, then migrated;24 protected row sets match.
-- Main exact rehearsed procedure + migration20261217194542 succeeded;24 protected
-  row sets and original ledger matched. All integrity counters0, Redis14 unchanged.
-- Current Flyway API validate passed on all5 mains; fresh5 databases migrated from
-  current source have schemas identical to main. Native dumps restored identical.
-- All10 owned fresh/rehearsal databases removed after exact name/OID checks; no
-  owned temporary DB remains. No reset/recreation of main databases occurred.
-- Final server listing contains exactly the5 ecommerce service databases. All5
-  exported SQL SHA256 remain stable; D:\PostgreSQL has exactly7 files. PowerShell
-  parsing, documentation links/fences and git diff --check passed (only existing
-  Git LF/CRLF conversion warnings).
-
-SQL layout verification: .local-runtime/sql-layout-20261217-38f5c927/verification.json
-and publication.json; archive-manifest/result.json preserve audit metadata. All5
-new SQLs restored with every schema/table/row identical; functions after tables
-and before triggers checked. Actual Flyway API validate passed on5 mains and all26
-applied SQL file hashes unchanged. All integrity counters0, only5 project DBs and
-no verification DB remaining. Main OIDs remain the identifiers above. No Java/app
-changes in this task, so did not rerun137 business tests; targeted5 restore checks,
-Flyway validate, PS parsing/whitespace/docs checks cover the change. Future Backup
-keeps this layout automatically; preserve its restore-before-publish validation.
-
-## Maintainer entry points / next step
-
-One guide docs/database.md; API docs/flutter-api-contract.md; regenerated module
-ERDs docs/erd/{auth,catalog,customer,order,notification}.md. Applied migrations are
-historical source; use ERD/dump for final structure, not one V1 alone.
-scripts/database.ps1 Initialize/Status/Check/Backup/Restore/ERD; postgres-tools.ps1
-shared integrity/snapshots; migrate-databases.ps1 optional prefix/BackupDirectory,
-worker/seed/Auth cleanup/Kafka listener/bootstrap off during maintenance and caller
-environment restored. No legacy import helper remains. Test scripts create isolated
-DBs and clean tracked names/OIDs. Seed ONLY isolated demo/test infrastructure;
-do not reseed clean main. Build/bin/.gradle ignored outputs are normal artifacts.
-
-No implementation blocker or pending approval. Start normal services when needed.
-For future source changes, use NEW migration versions and verified backups first.
+Dedicated-test-data real-ADMIN acceptance, then product priorities. Not implemented:
+manual orders with reservation/quote invariants, multiwarehouse, loyalty,
+editorial/outfit CMS, traffic/funnel/cost/profit/bank reconciliation, phone push/
+scheduled dispatch, payment/carrier integration, automatic refunds/restock/exchange
+orders, real-time chat/AI stylist. Agree operating/retention rules first for those.
+clean-code-context skill absent at repo/Codex-home paths; supplied user workflow
+followed directly. No agents, commits or PRs requested.

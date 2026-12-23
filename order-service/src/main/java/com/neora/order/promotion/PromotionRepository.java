@@ -59,7 +59,7 @@ public class PromotionRepository {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public List<Promotion> findAll() { return jdbc.query("SELECT * FROM promotion.promotions ORDER BY code", this::map); }
+    public List<Promotion> findAll() { return jdbc.query("SELECT * FROM promotion.promotions WHERE archived_at IS NULL ORDER BY code", this::map); }
 
     @Transactional
     public Promotion insert(Promotion promotion) {

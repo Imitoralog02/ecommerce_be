@@ -36,7 +36,7 @@ public class FlashSaleRepository {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<FlashSale> findAll() {
-        return jdbc.query("SELECT * FROM flash_sale.flash_sales ORDER BY starts_at DESC, id", this::map);
+        return jdbc.query("SELECT * FROM flash_sale.flash_sales WHERE archived_at IS NULL ORDER BY starts_at DESC, id", this::map);
     }
 
     public boolean existsById(String id) {

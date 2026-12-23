@@ -14,7 +14,7 @@ public class UserAccountRepository {
     private static final RowMapper<UserAccount> USER = (rs, row) -> new UserAccount(
             rs.getString("id"), rs.getString("email"), rs.getString("password_hash"),
             rs.getString("full_name"), rs.getString("phone"), rs.getString("role"),
-            rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant());
+            rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(), rs.getLong("security_version"));
     private final JdbcTemplate jdbc;
 
     public UserAccountRepository(JdbcTemplate jdbc) {
@@ -52,6 +52,10 @@ public class UserAccountRepository {
         jdbc.update("UPDATE account.users SET full_name = ?, phone = ?, updated_at = ? WHERE id = ?",
                 user.fullName(), user.phone(), Timestamp.from(user.updatedAt()), user.id());
         return findById(user.id()).orElseThrow();
+    }
+
+    public void requireEnabled(String id) {
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT enabled FROM account.users WHERE id=?",Boolean.class,id))) throw new org.springframework.security.authentication.BadCredentialsException("Tài khoản không hoạt động");
     }
 
     public boolean updatePassword(String id, String passwordHash, Instant now) {

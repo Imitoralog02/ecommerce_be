@@ -1,6 +1,10 @@
 spring:
   application:
     name: customer-service
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 9MB
   datasource:
     url: ${CUSTOMER_DB_URL:jdbc:postgresql://127.0.0.1:5433/ecommerce_customer}
     username: ${CUSTOMER_DB_USERNAME:ecommerce}
@@ -15,6 +19,7 @@ server:
 
 services:
   catalog-url: ${CATALOG_URL:http://localhost:8082}
+  order-url: ${ORDER_URL:http://localhost:8084}
 
 app:
   jwt:

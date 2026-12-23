@@ -1,9 +1,12 @@
 # Thiết kế luồng nghiệp vụ và database
 
-Phạm vi: tài khoản, sản phẩm, địa chỉ, wishlist, giỏ hàng, COD, khuyến mãi,
-Flash Sale, giao hàng và thông báo. Giữ microservices, PostgreSQL theo service,
-schema theo module; giỏ hàng/cache dùng Redis. Thanh toán online, đổi/trả,
-hoàn tiền, đánh giá, đa kho và nhiều điểm nhận hàng chưa thuộc phạm vi này.
+Phạm vi hiện tại: tài khoản, catalog, địa chỉ/wishlist, giỏ, COD, khuyến mãi,
+Flash Sale, giao hàng, ảnh, đánh giá, đổi trả thủ công, hỗ trợ và quản trị nội bộ.
+Giữ PostgreSQL theo service/schema theo module; giỏ/cache dùng Redis. Thanh toán
+online, chuyển tiền hoàn tự động, đa kho và nhiều điểm nhận chưa được tích hợp.
+Hợp đồng quản trị mới: [admin-platform-api.md](admin-platform-api.md); ảnh, đánh
+giá và đổi trả có hướng dẫn riêng trong thư mục docs. Các số liệu dọn dữ liệu
+ngày 17/12 bên dưới là lịch sử, không phải số lượng bảng/tài khoản hiện tại.
 
 Các chức năng dưới đây đã có trong mã nguồn/migration và được kiểm thử. Khi
 triển khai lên dữ liệu hiện hữu phải dùng quy trình sao lưu, diễn tập và đối
@@ -274,15 +277,29 @@ DLT/replay tự động cho message độc hoặc nghiệp vụ thông báo mark
 | payment.cod_collections | Order PK/FK, tiền phải thu/đã thu, currency, status, reference/người/thời điểm thu, legacy_unverified; CHECK bằng chứng theo trạng thái. |
 | ordering.order_events | Event PK, order FK, unique order/sequence, trạng thái/tác nhân/lý do/payload, version; lease/retry/published metadata. Hợp nhất từ bảng cũ, không có hai log lâu dài. |
 
-Hiện có 29 bảng: 23 bảng nghiệp vụ và 6 bảng kỹ thuật (5 Flyway, 1 bảng cha/khóa theo user của Customer).
+Bản nâng cấp đơn quản trị/kho đã kiểm thử trên DB riêng, chưa áp dụng lên DB chính:
+Auth V7, Catalog V11, Customer V8, Order V7, Notification V5 (38 migration,64 bảng:
+Auth7/Catalog25/Customer16/Order11/Notification5). Bổ sung Catalog V10/V11 và Order V7;
+chỉ tạo Kho mặc định cho tồn/hold hiện có.216 tests backend đạt, có kiểm thử nâng
+cấp bảo toàn dữ liệu cũ.5 backup DB chính đã phục hồi kiểm chứng trước rollout;
+rollout7 dịch vụ chính đang chờ phê duyệt. Xem docs/admin-order-warehouse-api.md.
+
+Sau tích hợp media/review/return/admin ngày 22/12 có 57 bảng vật lý, gồm cả
+Flyway và bảng khóa/audit: Auth7, Catalog20, Customer16, Order9, Notification5.
+ERD được sinh lại từ schema đang chạy trong docs/erd. Các bảng mới chi tiết ở
+[admin-platform-api.md](admin-platform-api.md), [media-api.md](media-api.md),
+[reviews-api.md](reviews-api.md) và [returns-api.md](returns-api.md).
 Các cột active của variant, currency/rejection marker của order, revision của item
 và DATE ETA phục vụ trực tiếp các luồng trên. Không thêm database/service mới.
 
 ## Triển khai Flyway và bảo toàn dữ liệu
 
-Bộ hiện tại: Auth V6, Catalog V7, Customer V4, Order V5, Notification V4, tổng
-26 migration. 21 file đã áp dụng trước đợt dọn giữ nguyên checksum; thêm đúng 5
-migration dọn schema. Không sửa V1/V2, clean/repair hoặc xóa lịch sử Flyway.
+Bộ hiện tại: Auth V7, Catalog V9, Customer V8, Order V6, Notification V5, tổng
+35 migration. Đợt dọn 17/12 trước đó có 26 file; media/review/return và admin dùng
+phiên bản mới bổ sung, không viết lại SQL đã áp dụng. Phiên bản kế tiếp tương ứng
+8/10/9/7/6. Không sửa V1/V2, clean/repair hoặc xóa lịch sử Flyway. Các dump đã
+publish trong D:\PostgreSQL là bản lịch sử trước các thay đổi mới, cần migrate
+và kiểm tra trên DB rỗng khi khôi phục; đợt này không publish dump mới.
 
 Dữ liệu mẫu bị loại bằng manifest cố định 34 user ID/66 order ID, không đặt
 DELETE theo miền email vào migration chung cho mọi môi trường. Diễn tập trên

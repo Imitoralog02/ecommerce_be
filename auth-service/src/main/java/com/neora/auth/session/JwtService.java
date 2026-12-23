@@ -32,6 +32,7 @@ public class JwtService {
             claims.put("sub", user.id());
             claims.put("email", user.email());
             claims.put("role", user.role());
+            claims.put("ver", user.securityVersion());
             claims.put("iat", now);
             claims.put("exp", now + properties.ttl().toSeconds());
             String payload = Base64.getUrlEncoder().withoutPadding().encodeToString(objectMapper.writeValueAsBytes(claims));

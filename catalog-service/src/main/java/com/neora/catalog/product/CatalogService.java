@@ -40,6 +40,11 @@ public class CatalogService {
     }
 
     public List<CategoryResponse> categories() {
+        var definitions=products.categoryDefinitions();
+        if(!definitions.isEmpty()) {
+            var counts=products.findByActiveTrueOrderByCreatedAtDesc().stream().collect(java.util.stream.Collectors.groupingBy(Product::category,java.util.stream.Collectors.counting()));
+            return definitions.stream().filter(row -> Boolean.TRUE.equals(row.get("visible"))).map(row -> new CategoryResponse((String)row.get("name"),counts.getOrDefault((String)row.get("name"),0L))).toList();
+        }
         return products.findByActiveTrueOrderByCreatedAtDesc().stream()
                 .collect(java.util.stream.Collectors.groupingBy(Product::category, java.util.stream.Collectors.counting()))
                 .entrySet().stream().sorted(Map.Entry.comparingByKey())

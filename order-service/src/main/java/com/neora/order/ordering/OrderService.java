@@ -54,6 +54,14 @@ public class OrderService {
         if (existing != null) return repeatedRequest(existing, userId, fingerprint);
 
         CartResponse cartResponse = selectedCart(loadCart(token),request.cartItemIds());
+        return createPrepared(userId, idempotencyKey, request, cartResponse);
+    }
+
+    private OrderResponse createPrepared(String userId,String idempotencyKey,CreateOrderRequest request,CartResponse cartResponse) {
+        String orderId=OrderIdempotency.orderId(userId,idempotencyKey);
+        String fingerprint=OrderIdempotency.fingerprint(request);
+        Order existing=orders.findById(orderId).orElse(null);
+        if(existing!=null)return repeatedRequest(existing,userId,fingerprint);
         verifyExpectedCart(request, cartResponse);
         // HTTP happens before the local transaction. Promotion locking, revalidation,
         // order/items and the claim then commit or roll back together.
@@ -78,13 +86,13 @@ public class OrderService {
         if(request.quoteFingerprint()!=null && !request.quoteFingerprint().equals(
                 quoteFingerprint(cartResponse,quote,request.shippingType(),request.couponCode())))
             throw new ConflictException("Báo giá đã thay đổi; vui lòng tải lại và xác nhận trước khi đặt hàng");
-        List<OrderItem> items = cartResponse.items().stream().map(item -> new OrderItem(item.id(), item.product().id(),
+        List<OrderItem> items = cartResponse.items().stream().map(item -> new OrderItem(cartResponse.manualActor()!=null ? null : item.id(), item.product().id(),
                 item.product().title(), item.product().imagePath(), item.selectedSize(), item.selectedColor(),
                 item.quantity(), item.product().price(),item.product().price().multiply(BigDecimal.valueOf(item.quantity())),
                 item.product().flashSaleId(),item.revision())).toList();
         Instant now = Instant.now();
         Order order;
-        order = orders.insert(new Order(
+        Order prepared = new Order(
             orderId,
             userId,
             OrderStatus.PENDING,
@@ -101,14 +109,15 @@ public class OrderService {
             request.addressLine().trim(),
             fingerprint,
             null,
-            null,
+            cartResponse.manualActor()!=null ? now : null,
             null,
             null,
             now,
             now,
             request.couponCode() == null || request.couponCode().isBlank() ? null :
                             request.couponCode().trim().toUpperCase(java.util.Locale.ROOT)
-        ));
+        );
+        order = cartResponse.manualActor()==null ? orders.insert(prepared) : orders.insert(prepared,cartResponse.manualActor());
         if(promotions!=null) promotions.claim(userId,orderId,request.couponCode());
         return order;
     }
@@ -185,12 +194,12 @@ public class OrderService {
     }
 
     private CartResponse loadCart(String token) {
-        CartResponse response = cart.get().uri("/api/v1/cart")
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).retrieve().body(CartResponse.class);
+        RemoteCart response = cart.get().uri("/api/v1/cart")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token).retrieve().body(RemoteCart.class);
         if (response == null || response.items() == null || response.items().isEmpty()) {
             throw new IllegalArgumentException("Giỏ hàng đang trống");
         }
-        return response;
+        return new CartResponse(response.items(),response.subtotal(),response.discount());
     }
 
     private CartResponse selectedCart(CartResponse snapshot,List<String> ids) {
@@ -238,7 +247,35 @@ public class OrderService {
                             int quantity, BigDecimal totalPrice,Long revision,Boolean available) {
         private CartItem { revision=revision==null ? 0L:revision; }
     }
-    private record CartResponse(List<CartItem> items, BigDecimal subtotal, BigDecimal discount) {}
+    private record CartResponse(List<CartItem> items, BigDecimal subtotal, BigDecimal discount,String manualActor) {
+        private CartResponse(List<CartItem> items,BigDecimal subtotal,BigDecimal discount){this(items,subtotal,discount,null);}
+    }
+
+    private record RemoteCart(List<CartItem> items, BigDecimal subtotal, BigDecimal discount) {}
+
+    /** Catalog-priced input, never an administrator-supplied unit price or customer cart. */
+    public record ManualLine(String productId,String title,String imagePath,String size,String color,
+                             int quantity,BigDecimal unitPrice,String flashSaleId) {}
+
+    private CartResponse manualSnapshot(List<ManualLine> lines,String actor) {
+        var items=new java.util.ArrayList<CartItem>();
+        for(int i=0;i<lines.size();i++) {
+            var line=lines.get(i);
+            items.add(new CartItem("manual-line-"+i,new Product(line.productId(),line.title(),line.unitPrice(),line.imagePath(),line.flashSaleId()),
+                    line.size(),line.color(),line.quantity(),line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())),0L,true));
+        }
+        return new CartResponse(items,BigDecimal.ZERO,BigDecimal.ZERO,actor);
+    }
+
+    public OrderQuoteResponse quoteManual(String userId,List<ManualLine> lines,String shipping,String coupon) {
+        var snapshot=manualSnapshot(lines,null);
+        var quote=quote(userId,subtotal(snapshot),shipping,coupon);
+        return quote.withFingerprint(quoteFingerprint(snapshot,quote,shipping,coupon));
+    }
+
+    public OrderResponse createManual(String actor,String userId,String requestKey,CreateOrderRequest request,List<ManualLine> lines) {
+        return createPrepared(userId,requestKey,request,manualSnapshot(lines,actor));
+    }
 
     private String quoteFingerprint(CartResponse cart,OrderQuoteResponse quote,String shipping,String coupon) {
         StringBuilder text=new StringBuilder();

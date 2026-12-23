@@ -39,6 +39,7 @@ public class AuthService {
         } catch (DuplicateKeyException duplicate) {
             throw new ConflictException("Email đã được sử dụng");
         }
+        users.requireEnabled(user.id());
         return response(user);
     }
 
@@ -46,12 +47,14 @@ public class AuthService {
         UserAccount user = users.findByEmailIgnoreCase(request.email().trim().toLowerCase(Locale.ROOT))
                 .orElseThrow(() -> new BadCredentialsException("invalid"));
         if (!passwords.matches(request.password(), user.passwordHash())) throw new BadCredentialsException("invalid");
+        users.requireEnabled(user.id());
         return response(user);
     }
 
     public AuthResponse refresh(String refreshToken) {
         RefreshTokenService.RotatedToken rotated = refreshTokens.rotate(refreshToken);
         UserAccount user = find(rotated.userId());
+        users.requireEnabled(user.id());
         return response(user, rotated.token());
     }
 

@@ -35,7 +35,7 @@ public class BearerTokenFilter extends OncePerRequestFilter {
             String token = header.substring(7);
             JwtClaims claims = verify(token);
             if (claims != null) {
-                    var principal = new AuthenticatedUser(claims.sub(), claims.email(), claims.role());
+                    var principal = new AuthenticatedUser(claims.sub(), claims.email(), claims.role(), claims.ver());
                     SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                             principal, token, List.of(new SimpleGrantedAuthority("ROLE_" + claims.role()))));
             }
@@ -59,5 +59,5 @@ public class BearerTokenFilter extends OncePerRequestFilter {
         }
     }
 
-    private record JwtClaims(String sub, String email, String role, long iat, long exp) {}
+    private record JwtClaims(String sub, String email, String role, long iat, long exp, long ver) {}
 }

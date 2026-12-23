@@ -96,7 +96,13 @@ public class InventoryRepository {
     }
 
     @Transactional
-    public int adjust(String variantId, int delta, String operation, String actor, String reason) {
+    public int adjust(String variantId,int delta,String operation,String actor,String reason) {
+        return adjust(variantId,delta,operation,actor,reason,"default");
+    }
+
+    @Transactional
+    public int adjust(String variantId, int delta, String operation, String actor, String reason,String warehouseId) {
+        warehouseId=warehouseId==null || warehouseId.isBlank()?"default":warehouseId;
         InventoryVariant stock = find(variantId,true).orElseThrow(() -> new NotFoundException("Không tìm thấy biến thể"));
         var previous = jdbc.queryForList("SELECT * FROM inventory.stock_movements WHERE operation_key=?",operation);
         if (!previous.isEmpty()) {
@@ -104,10 +110,17 @@ public class InventoryRepository {
             if (!variantId.equals(old.get("variant_id")) || ((Number)old.get("delta_available")).intValue()!=delta
                     || !actor.equals(old.get("actor_id")) || !reason.equals(old.get("reason")))
                 throw new ConflictException("Khóa nhập kho đã dùng cho nội dung khác");
+            var warehouse=jdbc.queryForList("SELECT warehouse_id FROM inventory.warehouse_movements WHERE operation_key=? AND variant_id=? AND delta_available<>0",operation,variantId);
+            if(warehouse.isEmpty() ? !warehouseId.equals("default") : !warehouseId.equals(warehouse.getFirst().get("warehouse_id")))throw new ConflictException("Mã điều chỉnh đã được dùng tại kho khác");
             return stock.available();
         }
         if (delta==0 || (long)stock.available()+delta<0 || (long)stock.available()+delta>Integer.MAX_VALUE)
             throw new IllegalArgumentException("Số lượng điều chỉnh không hợp lệ");
+        var warehouse=jdbc.queryForList("SELECT id FROM inventory.warehouses WHERE id=? AND active FOR SHARE",warehouseId);
+        if(warehouse.isEmpty())throw new NotFoundException("Kho không tồn tại hoặc đã ngừng hoạt động");
+        long available=jdbc.queryForObject("SELECT COALESCE((SELECT available FROM inventory.warehouse_balances WHERE variant_id=? AND warehouse_id=?),0)",Long.class,variantId,warehouseId);
+        if(available+delta<0)throw new ConflictException("Kho đã chọn không đủ hàng khả dụng");
+        jdbc.query("SELECT set_config('app.stock_warehouse',?,true)",rs->null,warehouseId);
         movementContext(null,delta>0 ? "RECEIPT":"ADJUSTMENT",operation,"ADMIN",actor,reason);
         jdbc.update("UPDATE inventory.inventory_variants SET available=available+? WHERE id=?",delta,variantId);
         return stock.available()+delta;
@@ -166,6 +179,7 @@ public class InventoryRepository {
         if (stock.available() < quantity) throw new ConflictException("Sản phẩm đã hết hàng hoặc không đủ số lượng");
         if (!isActive(id)) throw new ConflictException("Biến thể đã ngừng bán");
         movementContext(orderId,"RESERVE","RESERVE:"+orderId+":"+id,"SYSTEM","order-worker","Reserve order stock");
+        jdbc.query("SELECT inventory.reserve_warehouse_stock(?,?,?)",rs->null,id,orderId,quantity);
         jdbc.update("UPDATE inventory.inventory_variants SET available = available - ? WHERE id = ?", quantity, id);
         jdbc.update("INSERT INTO inventory.inventory_reservations (variant_id, order_id, quantity) VALUES (?, ?, ?)", id, orderId, quantity);
     }
@@ -177,6 +191,7 @@ public class InventoryRepository {
                 id, orderId, quantity);
         if (removed == 1) {
             movementContext(orderId,"RELEASE","RELEASE:"+orderId+":"+id,"SYSTEM","order-worker","Release cancelled order");
+            jdbc.query("SELECT inventory.close_warehouse_stock(?,?,?,true)",rs->null,id,orderId,quantity);
             jdbc.update("UPDATE inventory.inventory_variants SET available = available + ? WHERE id = ?", quantity, id);
         }
     }
@@ -188,9 +203,13 @@ public class InventoryRepository {
         Integer held = stock.reservations().get(orderId);
         if (held != null && held != quantity) throw new ConflictException("Số lượng hàng đã giữ không khớp với đơn hàng");
         int removed=jdbc.update("DELETE FROM inventory.inventory_reservations WHERE variant_id = ? AND order_id = ? AND quantity = ?", id, orderId, quantity);
-        if(removed==1) jdbc.update("""
+        if(removed==1) {
+            movementContext(orderId,"FINALIZE","FINALIZE:"+orderId+":"+id,"SYSTEM","order-worker","Finalize delivered order");
+            jdbc.query("SELECT inventory.close_warehouse_stock(?,?,?,false)",rs->null,id,orderId,quantity);
+            jdbc.update("""
                 INSERT INTO inventory.stock_movements(variant_id,order_id,operation_key,kind,quantity,delta_available,available_after,actor_type,actor_id,reason)
                 VALUES(?,?,?,'FINALIZE',?,0,?,'SYSTEM','order-worker','Finalize delivered order')
                 """,id,orderId,"FINALIZE:"+orderId+":"+id,quantity,stock.available());
+        }
     }
 }

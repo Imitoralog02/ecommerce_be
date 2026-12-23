@@ -2,6 +2,26 @@
 
 Generated from PostgreSQL after Flyway. Entity names use schema_table; cross-module parents keep their owning schema prefix.
 
+## admin
+
+```mermaid
+erDiagram
+    admin_audit_events {
+        text id PK
+        text actor_id
+        text action
+        text resource_id
+        timestamptz created_at
+    }
+    admin_order_notes {
+        text order_id PK,FK
+        text note
+        text updated_by
+        timestamptz updated_at
+    }
+    ordering_orders ||--o| admin_order_notes : "order_id"
+```
+
 ## ordering
 
 ```mermaid
@@ -116,6 +136,7 @@ erDiagram
         int4 max_total_uses
         int4 max_uses_per_user
         int4 total_uses
+        timestamptz archived_at
     }
     ordering_orders ||--o| promotion_promotion_claims : "order_id"
     promotion_promotions ||--o{ promotion_promotion_claims : "code"

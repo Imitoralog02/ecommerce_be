@@ -15,7 +15,33 @@ erDiagram
         text role
         timestamptz created_at
         timestamptz updated_at
+        bool enabled
+        text admin_scope
+        int8 security_version
     }
+```
+
+## admin
+
+```mermaid
+erDiagram
+    admin_audit_events {
+        text id PK
+        text actor_id
+        text action
+        text resource_id
+        timestamptz created_at
+    }
+    admin_customer_notes {
+        text user_id PK,FK
+        text note
+        text updated_by
+        timestamptz updated_at
+    }
+    admin_policy_lock {
+        int4 id PK
+    }
+    account_users ||--o| admin_customer_notes : "user_id"
 ```
 
 ## recovery

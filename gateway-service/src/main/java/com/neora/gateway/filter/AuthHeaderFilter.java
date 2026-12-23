@@ -48,7 +48,9 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
             String query = request.getQueryString();
             URI uri = URI.create(route(request.getRequestURI()) + request.getRequestURI()
                     + (query == null ? "" : "?" + query));
-            byte[] body = request.getInputStream().readAllBytes();
+            boolean media = matches(request.getRequestURI(), "/api/v1/media") || matches(request.getRequestURI(), "/api/v1/admin/catalog-images");
+            byte[] body = media ? request.getInputStream().readNBytes(10 * 1024 * 1024 + 1) : request.getInputStream().readAllBytes();
+            if (media && body.length > 10 * 1024 * 1024) { response.sendError(413, "Image request too large"); return; }
             HttpRequest.Builder outbound = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15))
                     .method(request.getMethod(), body.length == 0 ? HttpRequest.BodyPublishers.noBody()
                             : HttpRequest.BodyPublishers.ofByteArray(body));
@@ -59,6 +61,8 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
             response.setStatus(upstream.statusCode());
             upstream.headers().firstValue("content-type").ifPresent(response::setContentType);
             upstream.headers().firstValue("cache-control").ifPresent(value -> response.setHeader(HttpHeaders.CACHE_CONTROL, value));
+            upstream.headers().firstValue("x-content-type-options").ifPresent(value -> response.setHeader("X-Content-Type-Options", value));
+            upstream.headers().firstValue("content-disposition").ifPresent(value -> response.setHeader(HttpHeaders.CONTENT_DISPOSITION, value));
             response.getOutputStream().write(upstream.body());
         } catch (IOException ex) {
             response.sendError(HttpStatus.SERVICE_UNAVAILABLE.value(), "Upstream service unavailable");
@@ -71,7 +75,16 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
     }
 
     private String route(String path) {
+        if (matches(path,"/api/v1/returns") || matches(path,"/api/v1/admin/returns")) return customer;
+        if (path.matches("/api/v1/products/[^/]+/reviews") || matches(path,"/api/v1/reviews")) return customer;
+        if (matches(path,"/api/v1/admin/warehouses")) return catalog;
         if (matches(path,"/api/v1/admin/products") || matches(path,"/api/v1/admin/flash-sales")) return catalog;
+        if (matches(path,"/api/v1/admin/categories") || matches(path,"/api/v1/admin/catalog-images") || matches(path,"/api/v1/catalog-images") || matches(path,"/api/v1/admin/banners") || matches(path,"/api/v1/storefront") || matches(path,"/api/v1/admin/storefront-config") || matches(path,"/api/v1/admin/audit/catalog")) return catalog;
+        if (matches(path,"/api/v1/admin/customers") || matches(path,"/api/v1/admin/staff") || matches(path,"/api/v1/admin/access") || matches(path,"/api/v1/admin/audit/accounts")) return auth;
+        if (matches(path,"/api/v1/admin/reviews") || matches(path,"/api/v1/admin/tickets") || matches(path,"/api/v1/support") || matches(path,"/api/v1/admin/audit/customer")) return customer;
+        if (matches(path,"/api/v1/admin/campaigns")) return notification;
+        if (matches(path,"/api/v1/admin/reports/refunds")) return customer;
+        if (matches(path,"/api/v1/admin/reports") || matches(path,"/api/v1/admin/order-notes")) return order;
         if (matches(path,"/api/v1/admin/promotions")) return order;
         if (matches(path, "/api/v1/auth") || path.equals("/api/v1/me")) return auth;
         if (matches(path, "/api/v1/products") || matches(path, "/api/v1/categories")
@@ -79,7 +92,7 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
         if (matches(path, "/api/v1/cart")) return cart;
         if (matches(path, "/api/v1/admin/orders") || matches(path, "/api/v1/orders") || matches(path, "/api/v1/promotions")) return order;
         if (matches(path, "/api/v1/notifications")) return notification;
-        if (matches(path, "/api/v1/addresses") || matches(path, "/api/v1/wishlist")) return customer;
+        if (matches(path, "/api/v1/addresses") || matches(path, "/api/v1/wishlist") || matches(path, "/api/v1/media")) return customer;
         throw new IllegalArgumentException("Unknown route");
     }
 

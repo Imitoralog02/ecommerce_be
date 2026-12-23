@@ -4,6 +4,10 @@ Hướng dẫn chạy backend trên **Windows + PowerShell**. Các service Sprin
 chạy trên máy bằng Gradle; Docker Compose chạy PostgreSQL, Redis, Kafka và Mailpit.
 Flutter gọi API qua **`http://localhost:8080/api/v1`**.
 
+Các API quản trị và giới hạn mới được mô tả trong [docs/admin-platform-api.md](docs/admin-platform-api.md).
+Nhân viên dùng OWNER/OPERATIONS/CATALOG/SUPPORT; khóa/đổi quyền thu hồi phiên.
+Thông báo chiến dịch hiện chỉ vào hộp thư app, chưa tích hợp FCM/APNs.
+
 ## 1. Yêu cầu
 
 - **JDK 21**, biến `JAVA_HOME` trỏ đến thư mục JDK, không trỏ vào thư mục `bin`.
@@ -290,3 +294,13 @@ feature. `shared-events` chứa kiểu sự kiện dùng chung; `shared-kernel` 
 security/error và fixture kiểm thử. Thay đổi cấu trúc bằng migration mới trong
 service sở hữu dữ liệu, không sửa các V1/V2 đã áp dụng. `build/`, `bin/` và
 `.gradle/` là output/cache được tạo lại khi build hoặc mở IDE.
+
+## Ảnh cá nhân / Private image uploads
+
+Customer service supports authenticated image upload/list/read/delete through Gateway. See [docs/media-api.md](docs/media-api.md) for the contract, limits and storage. Flutter exposes the private library in Profile > My images; review submission uses the separate verified review API; returns and public catalog image publication remain separate features.
+
+## Đánh giá sản phẩm đã mua
+
+Customer/Gateway hỗ trợ đánh giá từ đơn đã giao, ảnh công khai có đồng ý, thống kê/phân trang/lọc, bình chọn hữu ích và xóa đánh giá của mình. Xem [docs/reviews-api.md](docs/reviews-api.md). API đổi trả và xu thưởng là phần việc riêng.
+
+Yêu cầu đổi trả/hoàn tiền, ảnh minh chứng riêng tư và xử lý ADMIN: [returns API](docs/returns-api.md). Đây là ghi nhận xử lý thủ công, chưa tự chuyển tiền/giao hàng/điều chỉnh tồn kho.

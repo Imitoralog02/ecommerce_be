@@ -38,11 +38,13 @@ public class ProductRepository {
     public long count() { return jdbc.queryForObject("SELECT count(*) FROM product.products", Long.class); }
 
     public Optional<Product> findById(String id) {
-        return jdbc.query("SELECT * FROM product.product_details WHERE id = ?", PRODUCT, id).stream().findFirst();
+        return jdbc.query("SELECT * FROM product.product_details WHERE id = ? AND id IN (SELECT id FROM product.products WHERE deleted_at IS NULL)", PRODUCT, id).stream().findFirst();
     }
 
+    public List<java.util.Map<String,Object>> categoryDefinitions() { return jdbc.queryForList("SELECT name,visible,position FROM storefront.categories ORDER BY position,name,id"); }
+
     public List<Product> findAll() {
-        return jdbc.query("SELECT * FROM product.product_details ORDER BY created_at DESC, id", PRODUCT);
+        return jdbc.query("SELECT * FROM product.product_details WHERE id IN (SELECT id FROM product.products WHERE deleted_at IS NULL) ORDER BY created_at DESC, id", PRODUCT);
     }
 
     public List<Product> findByActiveTrueOrderByCreatedAtDesc() {
@@ -70,7 +72,7 @@ public class ProductRepository {
     }
 
     private Filter filter(String keyword, String category) {
-        String sql = " WHERE active";
+        String sql = " WHERE active AND id IN (SELECT id FROM product.products WHERE deleted_at IS NULL)";
         var values = new ArrayList<Object>();
         if (category != null && !category.isBlank()) {
             sql += " AND lower(category) = lower(?)";
