@@ -1,6 +1,8 @@
 package com.neora.catalog.admin;
 
 import com.neora.shared.admin.AdminOperations;
+import com.neora.shared.admin.AdminSearch;
+import org.springframework.transaction.annotation.Isolation;
 import com.neora.shared.error.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -44,6 +46,49 @@ public class WarehouseRepository {
                 WHERE p.deleted_at IS NULL
                 """+filter+" ORDER BY p.title,v.id LIMIT 100 OFFSET ?",concat(id,args));
     }
+    public record StockSummary(long variants, long available, long held, long empty) {}
+    public record StockPage(List<Map<String,Object>> content, int page, int size, long totalElements,
+                            int totalPages, StockSummary summary, String searchScope) {}
+    public enum StockFilter { ALL, HELD, EMPTY, LOW }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public StockPage searchStock(String id, String product, int page, int size, String keyword, StockFilter stockFilter) {
+        require(id, false);
+        int safePage = Math.max(0, page), safeSize = Math.min(100, Math.max(1, size));
+        var args = new ArrayList<Object>();
+        args.add(id); args.add(id);
+        String from = """
+                FROM inventory.inventory_variants v
+                JOIN product.products p ON p.id = v.product_id
+                LEFT JOIN inventory.warehouse_balances b ON b.variant_id = v.id AND b.warehouse_id = ?
+                LEFT JOIN (SELECT variant_id, sum(quantity) AS held FROM inventory.warehouse_holds
+                           WHERE warehouse_id = ? GROUP BY variant_id) h ON h.variant_id = v.id
+                WHERE p.deleted_at IS NULL
+                """;
+        String pattern = AdminSearch.pattern(keyword);
+        if (product != null && !product.isBlank()) { from += " AND v.product_id = ?"; args.add(product); }
+        if (keyword != null && !keyword.isBlank()) {
+            from += " AND " + AdminSearch.contains("concat_ws(' ', p.title, p.piece_number, v.size, v.color)");
+            args.add(pattern);
+        }
+        if (stockFilter == StockFilter.HELD) from += " AND COALESCE(h.held, 0) > 0";
+        if (stockFilter == StockFilter.EMPTY) from += " AND COALESCE(b.available, 0) = 0";
+        if (stockFilter == StockFilter.LOW) from += " AND COALESCE(b.available,0)>0 AND b.available<=(SELECT low_stock_threshold FROM storefront.settings WHERE id=1)";
+        StockSummary summary = jdbc.queryForObject("""
+                SELECT count(*) AS variants, COALESCE(sum(COALESCE(b.available, 0)), 0) AS available,
+                       COALESCE(sum(COALESCE(h.held, 0)), 0) AS held,
+                       count(*) FILTER (WHERE COALESCE(b.available, 0) = 0) AS empty
+                """ + from, (rs, row) -> new StockSummary(rs.getLong("variants"), rs.getLong("available"),
+                        rs.getLong("held"), rs.getLong("empty")), args.toArray());
+        args.add(safeSize); args.add((long) safePage * safeSize);
+        var content = jdbc.queryForList("""
+                SELECT v.id AS variant_id, v.product_id, p.title, p.piece_number, v.size, v.color, v.active,
+                       COALESCE(b.available, 0) AS available, COALESCE(h.held, 0) AS held
+                """ + from + " ORDER BY p.title, v.id LIMIT ? OFFSET ?", args.toArray());
+        return new StockPage(content, safePage, safeSize, summary.variants(),
+                summary.variants() == 0 ? 0 : (int) ((summary.variants() + safeSize - 1) / safeSize), summary, "ALL");
+    }
+
     private Object[] concat(Object first,List<Object> rest){var args=new ArrayList<Object>();args.add(first);args.addAll(rest);return args.toArray();}
     public List<Map<String,Object>> history(String warehouse,int page) {
         String where=warehouse==null || warehouse.isBlank()?"":" WHERE m.warehouse_id=?";

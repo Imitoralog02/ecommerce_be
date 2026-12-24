@@ -13,6 +13,14 @@ erDiagram
         text resource_id
         timestamptz created_at
     }
+    admin_creation_requests {
+        text scope PK
+        text actor_id PK
+        uuid request_key PK
+        jsonb submission
+        jsonb response
+        timestamptz created_at
+    }
 ```
 
 ## flash_sale
@@ -92,6 +100,39 @@ erDiagram
         text reason
         timestamptz occurred_at
     }
+    inventory_warehouse_balances {
+        text warehouse_id PK,FK
+        text variant_id PK,FK
+        int4 available
+    }
+    inventory_warehouse_holds {
+        text warehouse_id PK,FK
+        text variant_id PK,FK
+        text order_id PK,FK
+        int4 quantity
+    }
+    inventory_warehouse_movements {
+        text id PK
+        text warehouse_id FK
+        text variant_id FK
+        text order_id FK
+        text kind
+        int4 quantity
+        int4 delta_available
+        int4 available_after
+        text operation_key
+        text actor_id
+        text reason
+        timestamptz occurred_at
+    }
+    inventory_warehouses {
+        text id PK
+        text name
+        text address
+        int4 position
+        bool active
+        timestamptz created_at
+    }
     inventory_reservation_batches ||--o{ inventory_inventory_reservations : "order_id"
     inventory_inventory_variants ||--o{ inventory_inventory_reservations : "variant_id"
     product_product_colors ||--o{ inventory_inventory_variants : "product_id,color"
@@ -99,6 +140,13 @@ erDiagram
     product_products ||--o{ inventory_inventory_variants : "product_id"
     inventory_reservation_batches ||--o{ inventory_stock_movements : "order_id"
     inventory_inventory_variants ||--o{ inventory_stock_movements : "variant_id"
+    inventory_inventory_variants ||--o{ inventory_warehouse_balances : "variant_id"
+    inventory_warehouses ||--o{ inventory_warehouse_balances : "warehouse_id"
+    inventory_reservation_batches ||--o{ inventory_warehouse_holds : "order_id"
+    inventory_warehouse_balances ||--o{ inventory_warehouse_holds : "warehouse_id,variant_id"
+    inventory_reservation_batches ||--o{ inventory_warehouse_movements : "order_id"
+    inventory_inventory_variants ||--o{ inventory_warehouse_movements : "variant_id"
+    inventory_warehouses ||--o{ inventory_warehouse_movements : "warehouse_id"
 ```
 
 ## product

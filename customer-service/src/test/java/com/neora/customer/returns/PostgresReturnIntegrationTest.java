@@ -93,6 +93,23 @@ class PostgresReturnIntegrationTest {
         assertThatThrownBy(()->requests.advance(id,"admin",new ReturnController.StatusUpdate(REFUND_RECORDED,"Đã đối soát giao dịch ngân hàng","OTHER",BigDecimal.valueOf(80000)))).isInstanceOf(ConflictException.class);
         assertThatThrownBy(()->requests.advance(id,"admin",update(COMPLETED))).isInstanceOf(ConflictException.class);
     }
+    @Test void refundReportUsesTheUtcCalendarDayWithoutJdbcTimezoneSerialization(){
+        String user=unique();var receipt=create(user,UUID.randomUUID(),input(unique(),ReturnRequest.Solution.REFUND,1,List.of()));
+        UUID id=UUID.fromString(receipt.id());
+        for(var status:List.of(APPROVED,RETURN_IN_TRANSIT,RECEIVED))requests.advance(id,"admin",update(status));
+        requests.advance(id,"admin",new ReturnController.StatusUpdate(REFUND_RECORDED,"QA refund record","QA-UTC",BigDecimal.valueOf(80000)));
+        // Only event metadata is adjusted in this disposable DB, to exercise the UTC boundary.
+        db.jdbc().update("ALTER TABLE aftersale.events DISABLE TRIGGER USER");
+        try {db.jdbc().update("UPDATE aftersale.events SET created_at=? WHERE request_id=? AND status='REFUND_RECORDED'",java.sql.Timestamp.from(java.time.Instant.parse("2026-02-03T00:30:00Z")),id);}
+        finally {db.jdbc().update("ALTER TABLE aftersale.events ENABLE TRIGGER USER");}
+        var controller=new com.neora.customer.admin.RefundReportController(db.jdbc());
+        var actor=new com.neora.shared.security.AuthenticatedUser("admin","qa@example.test","ADMIN");
+        var report=(Map<?,?>)controller.report(actor,java.time.LocalDate.of(2026,2,3),java.time.LocalDate.of(2026,2,3));
+        assertThat((List<?>)report.get("refunds")).singleElement().satisfies(row->{
+            assertThat(((Map<?,?>)row).get("day")).isEqualTo("2026-02-03");
+            assertThat((BigDecimal)((Map<?,?>)row).get("refunded")).isEqualByComparingTo("80000");
+        });
+    }
     @Test void exchangeHasItsOwnTransitionsAndRejectionAllowsNewRequest() {
         String user=unique(),order=unique();var body=input(order,ReturnRequest.Solution.EXCHANGE,1,List.of());
         UUID rejected=UUID.fromString(create(user,UUID.randomUUID(),body).id()); requests.advance(rejected,"admin",update(REJECTED));

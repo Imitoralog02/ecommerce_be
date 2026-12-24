@@ -1,177 +1,158 @@
 # Backend project context
 
-Updated: 2026-12-23
 Repository: D:\app\srcvscode\ecommerce_be
-Flutter: D:\app\admin\AndroidStudioProject\ecommerce_fe
-Admin UI: D:\app\srcvscode\ecommerce_admin (not a Git repository)
 
-## Active follow-up: acceptance and missing management
+## Latest task: live admin demo parity
 
-Updated:2026-12-23. User requested app↔admin acceptance and missing admin features;
-confirmed emulator first and keep existing inventory in Kho mặc định. Source work
-and functional checks are complete; deploying the new main runtime is BLOCKED on
-direct user approval, not on implementation. See frontend ACCEPTANCE_REPORT.md and
-backend docs/admin-order-warehouse-api.md for the reviewable result.
+User requests all live admin layouts/functions follow the detailed demo.
+Confirmed KEEP COD/manual shipping and in-app notifications only. No electronic
+payment/carrier/push integration. Existing dirty work in both repos preserved.
+No agents/commit/PR. Required clean-code-context skill absent; supplied workflow
+followed. Admin staging/backups/logs are ignored .demo-parity.local, guarded by
+exact paths and SHA256; old runtime plans must not be rerun.
 
-Implemented: actor-scoped atomic UUID create/replay/recovery (Catalog V10/Order V7),
-server-priced manual COD using the existing checkout/promotion/reservation/worker
-pipeline, customer cart preservation, ADMIN/MANUAL_ORDER provenance. Catalog V11
-backfills existing available/held stock into default without changing aggregates or
-old history; warehouse balances/holds/append-only ledger/deferred conservation,
-confirmed transfer/adjust and active-warehouse guards. Auth policy covers warehouse
-routes and staff access to non-admin-prefixed order events/payment.
+Implemented CatalogWorkspaceController (real stock/product aggregates, globally
+paged multi-warehouse matrix, publication-only PATCH, atomic banner order/state),
+WorkspaceReportsController (UTC range/current/previous/daily/verified COD/source/
+products/areas, customer order summaries and delivered product units). Order
+search supports customer/payment/date plus tab statusCounts, retaining old API
+wrappers. Only exact GET aggregate /admin/orders/product-sales is added for
+CATALOG; tests prove private order/history/customer routes remain denied.
+Auth CustomerWorkspaceController adds global directory groups/search, manual
+membership tiers/points with audit, transactional actor/customer locks and UUID
+retries; receipt lookup supports reopen recovery. Auth V8 creates memberships/
+events only. Customer ModerationWorkspaceController gives global review/ticket
+search, filters and matching summaries in REPEATABLE_READ. Read model details:
+docs/admin-workspace-api.md. Main customer/order/stock records were not mutated
+for verification, no seed was run. Points do not imply money or redemption.
 
-React integrates manual COD quote/review/create, warehouse CRUD/stock/holds/ledger,
-role-aware menus/actions with session fences, and actor/form-scoped sessionStorage
-receipt keys (no body/PII/token). Reopening/reloading recovers committed results;
-changed body409, unknown result uses same key and offers lookup. Phone pattern
-tested with Chromium's Unicode-sets regex. Vite proxy target is optional/default8080.
+Checks: 101 React tests in admin, TypeScript/lint/build pass; 32 targeted real
+PostgreSQL tests across 10 suites pass with zero skips on generated disposable
+DBs only. Includes banner stale-order rejection, no stock hold multiplication,
+UTC date boundaries/zero-fill/COD evidence, scope isolation and concurrent point
+retries/recovery. Auth/Catalog/Order/Customer bootJars built.
 
-Observed checks:216 backend tests (0failed/errors/skips), including concurrency and
-V10→V11 data-preserving migration;417 Flutter unit/widget tests;63 React tests,
-TypeScript/lint/build pass. Flutter analyze clean.8 real HTTP E2E groups passed on
-7 isolated services/5 DBs, including private photos/refund/review/session revocation.
-CUA browser created a test COD through quote/confirmation, observed ADMIN event then
-inventory confirmation, and checked available/held stock in default/secondary test kho.
+Runtime deployed with fresh PID/creation-time/command hash/JAR SHA256 guards:
+Auth8081, Catalog8082, Order8084, Customer8086 run current JARs. Gateway8080,
+Cart8083, Notification8085 retain original processes. Auth V8 ran after a
+verified pg_dump backup; user count/roles/enabled/security_version compare
+unchanged. Auth was subsequently refreshed alone for receipt lookup, preserving
+all six other listeners. Initial/final artifacts are recorded in admin
+.demo-parity.local/{initial-deployed,deployed}.json. All 7 health endpoints UP;
+admin localhost:5173 returns200; new routes deny anonymous requests.
+Native Chrome verification reached sample UI then API mode, which showed login.
+No credentials were entered/submitted; authenticated live visual acceptance is
+pending user sign-in, not a claim from this task. No further backend blocker.
+Next: user logs into API mode and reviews the changed pages. Do not fabricate
+device/funnel/profit/bank figures for unavailable sources.
 
-Native full functional scenario PASSED in49sec on API35: real login/gallery,
-selected-cart checkout, admin delivery/COD, native review/shop reply, native return/
-recorded refund, support reply and inbox/read. Final log:
-.dart_tool/admin-e2e/android-functional.log.417 unit/widget tests remain green;
-latest Flutter analyze clean. Capture-mode repeats had AVD disconnects/termination;
-removed the unsupported screenshot/surface hooks from flutter-test functional mode,
-and the latest run passed with emulator still connected. No images exported; do
-not use the obsolete pull-screenshots.cjs. No physical phone/iOS/native-picker QA.
-Real FlyToCart ParentData error fixed with Stack and a regression test. Test code
-waits for enabled actions, scrolls lazy lists and creates a fresh campaign per order.
+## Previous task: server-wide admin order and warehouse search
 
-IMPORTANT Windows: Dart uppercases env keys. Use ORG_GRADLE_PROJECT_NEORA_E2E=true
-for test .e2e package; old mixed-case property alone produced base-package APK.
-Uppercase alias is implemented and verified with aapt. Earlier emulator tests used
-base package; do not claim all emulator app data unchanged. Normal lib/main.dart
-APK has since been rebuilt, verified as com.ecommerce.app.ecommerce_fe / NÉORA, API
-10.0.2.2:8080, installed on the test AVD preserving app storage via -r. E2E package
-removed; AVD gracefully stopped. Deliver build/app/outputs/flutter-apk/app-debug.apk,
-never the credential-bearing ignored test APK. Matching checksum sidecar restored.
+Implemented OrderRepository.searchVisible + enhanced admin orders GET with
+keyword/status, filtered totals and status summaries; ABANDONED remains hidden.
+New WarehouseRepository.searchStock and GET /admin/warehouses/{id}/stock/search
+provide filtered pages/quantity summaries across the selected warehouse, leaving
+the old array stock endpoint intact. Shared AdminSearch handles Vietnamese
+accent/case folding, 200-character bounds and literal LIKE wildcard escaping.
+Queries use bind parameters and stable ordering, with page/count/summary read
+in one REPEATABLE_READ transaction. No migration or business mutation changes.
 
-Main DBs have NOT been upgraded: Auth7/Catalog9/Customer8/Order6/Notification5.
-New source expects Catalog11/Order7 (38 migrations/64 physical tables total).
-Automatic approval review rejected replacing7 main JARs/applying migrations because
-direct rollout approval was missing. DO NOT bypass or rerun upgrade-main.ps1 before
-explicit approval. All5 main backups were restored and matched every schema/table/
-row; located .dart_tool/admin-e2e/pre-upgrade-backup. Main JARs remain unchanged.
-Host reboot at14:24 stopped old main services and emulator; main8080–8086/5174 were
-not restored by this task. Before approved rollout, refresh backup/state as needed.
+Changed paths: shared-kernel/.../admin/AdminSearch.java;
+order-service/.../{fulfillment/AdminOrderController,ordering/OrderRepository}.java;
+catalog-service/.../admin/{WarehouseController,WarehouseRepository}.java;
+tests PostgresAdminSearchTest and PostgresStockSearchTest;
+docs/admin-order-warehouse-api.md. Previous dirty work retained by SHA256 guards.
+Frontend admin adapters/UI/tests/docs updated in its separate repository.
 
-E2E services8280–8286, Redis6391 and Vite5274 were restored after reboot, by exact
-manifest/OID/container/PID guards. Test DBs/topic/group unique to run. Secrets/fixtures
-live only in ignored .dart_tool/admin-e2e/runtime/*.private.json; NEVER print them.
-Read runtime/manifest.json for current identities. Test AVD Android_15_Test uses
-emulator-5572, software SwiftShader/Vulkan off; check actual process before actions.
-Latest emulator.json records Stopped/NormalApkInstalled/TestPackageRemoved. Test
-backend/Vite remain available for review until approved main rollout and cleanup.
+Checks: 14 PostgreSQL search/warehouse/admin-operation tests pass (none skipped)
+using PostgresTestDatabase-generated databases only; Order/Catalog bootJars built.
+90 React tests, TypeScript production build and ESLint pass in admin. Approved runtime activation completed: Catalog8082 and Order8084 now run the
+fresh JARs (previously bootRun), both UP; the five other service processes are
+unchanged. Hash/PID-guarded plan and results are in admin
+.server-search.local/{runtime-plan,deployed}.json. Do not use stale bootRun/PID
+metadata to restart them. No migration, seed, main business-data or session
+change. No blocker; next step is user review in the running admin.
+No agents, commit or PR. Skill still absent at the supplied paths.
 
-All external edits used explicit file lists and current-content/hash guards; no tree
-copies, agents, resets, seeds, commits or PRs. Preserve unrelated dirty work. Backend
-Git reads need escalation in this sandbox; disable optional locks. Admin has no Git.
-ERD preview generated from E2E at .dart_tool/admin-e2e/erd-preview; main ERDs unchanged.
+## Previous task: frontend emulator startup display recovery
 
-Current follow-up changed paths in this project: shared-kernel/admin/CreationRequests and PostgresTestDatabase; Catalog admin warehouses/creation lookup/config, V10/V11 and tests, create/inventory wrappers; Order admin manual/lookup/config, OrderService/Repository, V7 and tests; Auth AccountPolicyService/tests; Gateway routes; docs/admin-order-warehouse-api.md, admin-platform-api.md, database.md.
+User reported normal Android app showing only emulator wallpaper. Diagnosed on
+existing Pixel_6_API_35 emulator-5554: MainActivity foreground, Dart main runnable,
+no startup exception/paused isolate, widget tree already built OnboardingScreen.
+SurfaceView/window present but not displayed. Cold launching app reproduced it;
+Impeller-disabled/software-rendering diagnostic launches also failed. Rebooting
+the existing emulator restored display with default renderer. Observed onboarding,
+then Home using Bỏ qua, then another normal cold launch displaying Home (6800ms).
+This supports stale emulator compositor/surface state; exact graphics-driver root
+cause was not determined. No application source/Android setting/APK changes, wipe,
+uninstall, database/business mutations or backend/admin restarts. Only normal
+onboarding-seen preference changed via UI. Temporary diagnostic adb port forward
+was removed by reboot. Existing app data preserved and AVD left running on Home.
 
-Next after approval: verify identities/artifact hashes/current DB versions, refresh
-verified backup, load7 tested JARs and3 additive migrations, health/integrity/schema
-checks, update canonical ERDs/main runtime metadata, then clean up only tracked E2E
-resources by identity/OID guards. No money transfer, real customer messaging, external
-push, bank/carrier integration or automatic restock was performed.
+Frontend README.md and its own PROJECT_CONTEXT.md updated via hash-guarded writes;
+whitespace check passed. App test suite not rerun for runtime/documentation-only
+recovery. Older acceptance/test counts below remain historical. Skill still absent
+at user-specified paths; followed supplied workflow. Computer Use used for emulator
+inspection/skip onboarding. Ignored doc staging/originals in backend
+.local-runtime/emulator-startup-recovery. No pending blocker or new deployment.
 
+## Previous objective: main OWNER acceptance
 
-## Current objective and result
+Updated 2026-12-24. User reset their own password and logged in OWNER. Main
+Android API35 app/admin flow PASSED (6m28s): selected-cart checkout, fulfillment,
+COD130000/events, review/admin reply, return/manual refund100000, support reply,
+single-QA-customer announcement/read. Real OWNER actions through browser UI;
+only generated QA CUSTOMER credentials used in scripts/native test. Never mint
+OWNER tokens or reset their password. No actual payment/carrier/push.
 
-Implemented missing internal admin APIs and connected the existing React admin.
-User chose in-app notifications first because FCM/APNs is not configured. Keep
-NÉORA, purchasing logic, existing customer/order/catalog data and unrelated dirty
-Git changes. No commit/PR, seed/reset, automatic money transfer, external push,
-or real customer campaign/admin business writes were performed for verification.
+QA run d620443f367f, product QA-d620443f367f (ID
+d3445d9a-a887-48b2-a37c-cc60af9a1ec7), default-warehouse10 then9 after delivery.
+23 customer/privacy API checks passed: actual JPEG upload/snapshot, ownership
+and anonymous denials, COD/refund/cart/inbox. OWNER viewed private ticket photo
+on24Dec continuation. Manual QA COD order created in OWNER UI, cancelled by QA
+buyer API: CANCELLED/payment VOID, available9, cart preserved, ADMIN/MANUAL_ORDER.
+Keep tagged business/audit records. QA product hidden, category hidden, voucher
+and flash sale draft/off; customer listings exclude all QA items.
 
-Canonical current contract: docs/admin-platform-api.md; previous customer media,
-reviews, returns and checkout contracts remain in their respective docs. New
-admin packages exist in Auth/Catalog/Customer/Order/Notification. Shared admin
-policy/audit helpers and Gateway routing updated. No new signing algorithm/key.
+Fixed resource-loader stale rows/errors, private-photo lifecycle, admin recovery
+UI (user completed it), Sidebar OWNER label and UTC report date serialization.
+77 React +TS/lint/build pass;11 PostgreSQL Order/Customer report tests pass;
+20 targeted Auth/OWNER/reset passed earlier. Historical216backend/417Flutter and
+isolated E2E are earlier evidence, not rerun full suites now. Reports verified
+in actual UI: UTC date text, COD130000/refund100000. Only Order/Customer JARs
+replaced after guarded backup; no new migration/seed/reset.
 
-Auth V7: enabled/admin_scope/security_version, staff policy lock, notes/audit.
-OWNER/OPERATIONS/CATALOG/SUPPORT scopes enforced server-side. AuthenticatedUser
-adds tokenVersion with compatible3-arg constructor; JWT ver defaults0 for old
-tokens. Per-service AccountPolicyFilter checks current Auth policy by original
-Bearer, or local policy in Auth, with fail-closed503 on outage. AUTH_URL defaults
-localhost8081; configure for containers/remote topology. Grant/lock/role change
-increments security_version and revokes refresh sessions; policy rechecked after
-staff lock. No self changes or removing last active OWNER. Staff grants only
-registered accounts; no password creation/invites. Directory includes customers
-without orders and omits credentials. Batch recipient verification excludes
-disabled/non-CUSTOMER IDs and is restricted to OWNER/SUPPORT.
+Current runtime differs from old manifest: current processes use bootRun
+on8080-8086; admin5173, real API mode and OWNER session confirmed in Chrome.
+Do not stop/restart these or rerun old upgrade/deployment scripts using stale
+PID metadata. Catalog V11/Order V7 already deployed (38 migrations/64 tables).
+Fresh5-DB backup before QA was restore-verified:
+frontend .dart_tool/main-owner-acceptance/backup-20261223T193431Z.
+Pre-QA row hashes compared across64 tables after fresh restore into5 guarded
+reference DBs: business rows unchanged;1 transient password-reset challenge
+cleaned up, no reversal. Reference DBs removed by exact name/OID guards. Main7
+UP,5173 proxy matched,33 public products, warehouse totals/holds match, ledger/
+payment/integrity checks pass. OWNER settings/audit/self-role guard observed.
+Remaining main coverage: staff permission writes, secondary-warehouse transfer,
+activating/redeeming QA promotions, banner/config writes. Do not claim100%.
+See frontend MAIN_ACCEPTANCE_REPORT.md for exact coverage.
 
-Catalog V8/V9: standalone categories/backfill from existing product groups,
-ordered/visible/tree + cycle/use checks; rename updates product and banner
-category targets. Product management requires existing category. Soft archive
-requires inactive/no holds; restore draft, preserve rows/history. Public JPEG
-catalog uploads require publish=true and UUID key, <=8MiB/20MP/1600px, quota200
-images/200MiB per publisher. Normalizer strips source metadata. Same key/bytes
-replays, other bytes409. Gallery1–8 distinct IDs AND payloads, ordered first
-cover, image row locks prevent hide/attach race. Bound images cannot hide.
-Public URL /api/v1/catalog-images/{id}; private media cannot be catalog source.
-Banners have active/time/target/theme/order; config public contacts/stock threshold.
-Banner click endpoint stores client-reported events only; app telemetry not enabled.
+Native test integration_test/main_owner_acceptance_test.dart requires explicit
+E2E_MAIN_ACCEPTANCE=true and QA guards. User-owned Pixel_6_API_35:5554 stays running.
+Task-created .e2e package removed; normal installed app/AVD5554 preserved.
+Current normal APK rebuilt outside this continuation at18:06 and differs from
+old backup; aapt confirms com.ecommerce.app.ecommerce_fe / NÉORA. Kept newer
+artifact, no overwrite. Never distribute ignored test APK/private fixtures.
+Evidence: frontend .dart_tool/main-owner-acceptance/{native-main.log,
+customer-privacy-results.json,manual-cancel-results.json,reports-tests.log,
+admin-tests.log,report-deploy.log,preservation-results.json,current-integrity.log,
+current-health.json,hidden-fixture-results.json,android-cleanup.json}; private
+files must never be printed/shared.
 
-Customer V8: review PUBLISHED/PENDING/HIDDEN/reason and shop_reply. Hidden/pending
-excluded from public list/rating/helpful/new public photo reads; admin private
-photo access retained. Owner support tickets with optional verified owned Order,
-up to5 owned ATTACHMENT/RETURN_EVIDENCE private snapshots. 50tickets/user,
-500messages/ticket,50MiB snapshot quota. UUID retries serialize, changed payload409;
-admin reply IN_PROGRESS, owner reply reopens RESOLVED. Status/priority/audit/private
-images included. No WebSocket/SLA or ticket push yet.
-
-Notification V5: DRAFT/SENT/CANCELLED campaign with recipient snapshot from Auth,
-up to5000 enabled customers, revalidate before send. No Bearer persisted/scheduler.
-Transactional campaign lock + recipient notification IDs makes concurrent/repeated
-sends create one inbox entry per recipient and retain read flags. Draft UUID
-replay recovers before directory resolution, changed payload409. read_count means
-inbox marked read, not push delivered/open. Cancel only unsent. No email/SMS/FCM.
-
-Order V6: order notes/audit and promotion archive. Voucher PUT only inactive,
-no claims/any historical order (case-insensitive coupon history); archive retains
-history. Flash-sale PUT only inactive and no allocation ever created; archive
-keeps old allocations/reservations for order retries. New activation rejects
-archived definitions. No manual order creation/impersonation endpoint.
-Reports use UTC range<=366days: actual orders and verified COLLECTED COD excluding
-legacy_unverified; Customer reports external REFUND_RECORDED event amounts.
-Separate DB reads, not atomic accounting/profit/bank reconciliation.
-
-## Checks and current local runtime
-
-205 backend tests across service result XMLs pass,0 failures/errors/skips. New
-suites include real HTTP Auth policy/revocation and recipient batch SQL, downstream
-policy fail-closed, loopback campaign directory HTTP, disposable PostgreSQL
-concurrent campaign sends, private ticket snapshots/idempotency/reopen,
-review moderation/public-photo denial, category cycles, image normalization/byte
-dedup/gallery/archive, used-voucher protection, COD legacy exclusion and notes.
-Earlier full regression and final changed-module runs are logged separately;
-all DB suites create/drop whole ecommerce_test_* databases, never main fixtures.
-No temporary verification DB intentionally retained. Existing test infrastructure
-uses BUSINESS_TEST_DB_* and AUTH_TEST_DB_*, JDK21; credentials loaded silently.
-
-All7 bootJars built; normal localhost Gateway8080, Auth8081, Catalog8082, Cart8083,
-Order8084, Notification8085, Customer8086 reloaded with verified Java listener
-identity, hidden helpers, seed flagsfalse/inventory0. Auth then reloaded once with
-final post-lock policy recheck. Health UP. Private new routes401/403 anonymously;
-public storefront banners/config/categories200/no-store through Gateway. No real
-ADMIN login/business write acceptance yet; write tests use disposable DB/HTTP
-fixtures. React admin55tests/typecheck/lint/build; Flutter results in its handoff.
-
-Ignored logs/runtime/staging/backups are in Flutter .dart_tool/admin-platform*,
-including pids.json/artifact hashes, proxy-smoke.json, test-summary.json and schema
-metadata. Actual repositories are authoritative; never blindly recopy old staging
-over later fixes. No secrets in these handoffs. Approval quota transiently blocked
-build, resolved on user continuation; no current approval blocker.
+No agents/commits/PRs. Preserve unrelated dirty work. clean-code-context skill
+absent at repo/Codex-home paths; follow supplied continuity rules directly.
+Backend/admin external edits use exact-path SHA256 guards (edit.cjs), no tree copy.
+Saved context is not permission for new external actions.
 
 ## Architecture and preserved behavior
 
@@ -181,8 +162,8 @@ Schema-qualified JDBC, Flyway history in public. Cross-service IDs checked via
 APIs/integrity tools; no cross-DB FK or shared customer password/profile copies.
 New admin/storefront/support/inbox structures are described by generated
 docs/erd/{auth,catalog,customer,order,notification}.md, refreshed after migrations.
-Applied versions: Auth7/Catalog9/Customer8/Order6/Notification5 (35 files).
-Next versions8/10/9/7/6; NEVER rewrite applied SQL or repair checksums to hide edits.
+Applied versions: Auth7/Catalog11/Customer8/Order7/Notification5 (38 files).
+Next versions8/12/9/8/6; NEVER rewrite applied SQL or repair checksums to hide edits.
 
 Reservation batches/fingerprints/state fence late reserve/release/finalize; stock
 and sale quotas share transaction, append-only stock ledger retained. Imported
@@ -227,10 +208,12 @@ tokens, local logs and .env in Git. Preserve extensive earlier dirty work.
 
 ## Remaining scope and next step
 
-Dedicated-test-data real-ADMIN acceptance, then product priorities. Not implemented:
-manual orders with reservation/quote invariants, multiwarehouse, loyalty,
+Current main deployment and acceptance status is in the active block above.
+Manual orders and multiwarehouse are complete. Not implemented: loyalty,
 editorial/outfit CMS, traffic/funnel/cost/profit/bank reconciliation, phone push/
 scheduled dispatch, payment/carrier integration, automatic refunds/restock/exchange
 orders, real-time chat/AI stylist. Agree operating/retention rules first for those.
 clean-code-context skill absent at repo/Codex-home paths; supplied user workflow
 followed directly. No agents, commits or PRs requested.
+
+Current changed paths: OrderReportsController.java; RefundReportController.java; PostgresAdminOperationsTest.java; PostgresReturnIntegrationTest.java; PROJECT_CONTEXT.md. Targeted tests use disposable DBs; old preservation baseline is historical.

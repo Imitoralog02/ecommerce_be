@@ -1,8 +1,11 @@
 # Đơn quản trị, kho và khôi phục yêu cầu tạo
 
 Đặc tả bổ sung cho `admin-platform-api.md`. Tiền tố `/api/v1`, phiên ADMIN đang
-hoạt động. Bản mã nguồn này đã kiểm thử trên môi trường E2E riêng; migration lên
-backend chính đang chờ phê duyệt triển khai.
+hoạt động. Đã nghiệm thu trên môi trường E2E riêng và triển khai backend chính
+ngày23/12/2026: Catalog V10/V11, Order V7. Bảy dịch vụ chính UP; dữ liệu cũ và
+tồn/hold bảo toàn. OWNER đầu tiên đã được khởi tạo cho tài khoản đăng ký do người
+dùng chỉ định, có audit và thu hồi phiên cũ. Đăng nhập lại ở admin localhost:5174
+bằng mật khẩu hiện có để sử dụng quyền mới.
 
 ## Đơn COD tạo từ quản trị
 
@@ -110,3 +113,27 @@ hàng giữ/lịch sử sẵn có.63 React tests đạt. Nghiệm thu HTTP trên
 đã kiểm tra create/recovery theo actor, đơn quản trị không đổi cart, stock,
 COD, ảnh/đổi trả/review và thu hồi phiên. Không chuyển tiền hay nhắn khách thật.
 Kết quả Android và giới hạn nghiệm thu được ghi trong handoff/báo cáo frontend.
+
+## Tìm kiếm trên toàn bộ dữ liệu
+
+GET /admin/orders nhận keyword (mã đơn/người nhận/điện thoại/vận đơn), status,
+page (mặc định 0), size (mặc định 20, tối đa 100). ABANDONED vẫn bị loại.
+Response giữ content/page/size/totalElements/totalPages và thêm searchScope=ALL,
+summary={total,needsAction,shipped,delivered}. Summary/count dùng cùng điều kiện
+lọc với danh sách, tính trước LIMIT/OFFSET trong transaction REPEATABLE_READ.
+Thứ tự created_at DESC,id ổn định. Status không hợp lệ trả400.
+
+GET /admin/warehouses/{id}/stock/search nhận productId tùy chọn, keyword
+(tên/mã sản phẩm/size/màu), stockFilter=ALL|HELD|EMPTY, page=0,size=50 (tối đa100).
+Response content/page/size/totalElements/totalPages, searchScope=ALL,
+summary={variants,available,held,empty}; tất cả thống kê trên toàn bộ kết quả
+khớp trong kho đã chọn. SUM holds được nhóm theo biến thể trước JOIN, không
+nhân đôi số lượng khi nhiều đơn giữ cùng biến thể. Biến thể chưa có balance
+ở kho là available=0. Loại sản phẩm đã lưu trữ. API stock cũ vẫn trả mảng100.
+
+Keyword tối đa200 ký tự; không phân biệt hoa/thường/dấu tiếng Việt. LIKE dùng
+tham số bind và escape ký tự %,_,! như ký tự thường; không cần extension hay
+migration mới. Các scope hiện có, xác nhận/idempotency/ledger ghi kho không đổi.
+React gửi bộ lọc trước phân trang; đổi từ khóa/trạng thái về trang0, giữ lọc
+khi phân trang/tải lại, hủy hoặc bỏ qua phản hồi cũ. Chỉ công bố kết quả toàn bộ
+khi server trả đúng searchScope và summary; không giả lập bằng cách tải hết trang.

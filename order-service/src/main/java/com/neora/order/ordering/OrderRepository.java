@@ -11,6 +11,8 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.ArrayList;
+import com.neora.shared.admin.AdminSearch;
 import java.util.Optional;
 
 @Repository
@@ -96,6 +98,43 @@ public class OrderRepository {
     public List<Order> findVisiblePage(int page, int size) {
         return jdbc.query("SELECT * FROM ordering.orders WHERE status <> 'ABANDONED' ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
                 this::map, size, (long) page * size);
+    }
+
+    public record VisibleSummary(long total, long needsAction, long shipped, long delivered, java.util.Map<String,Long> statusCounts) {}
+    public record VisibleSearch(List<Order> content, VisibleSummary summary) {}
+
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public VisibleSearch searchVisible(int page,int size,String keyword,OrderStatus status) {
+        return searchVisible(page,size,keyword,status,null,null,null,null);
+    }
+
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public VisibleSearch searchVisible(int page,int size,String keyword,OrderStatus status,String customerId,
+            String paymentType,java.time.LocalDate from,java.time.LocalDate to) {
+        int safePage=Math.max(0,page),safeSize=Math.clamp(size,1,100);
+        if(from!=null&&to!=null&&to.isBefore(from))throw new IllegalArgumentException("Ngày kết thúc phải sau ngày bắt đầu.");
+        String where=" WHERE status <> 'ABANDONED'";
+        var args=new ArrayList<Object>();
+        String pattern=AdminSearch.pattern(keyword);
+        if(keyword!=null&&!keyword.isBlank()){where+=" AND "+AdminSearch.contains("concat_ws(' ',id,recipient_name,phone,tracking_number)");args.add(pattern);}
+        if(customerId!=null&&!customerId.isBlank()){if(customerId.length()>100)throw new IllegalArgumentException("Mã khách hàng quá dài.");where+=" AND user_id=?";args.add(customerId);}
+        if(paymentType!=null&&!paymentType.isBlank()){
+            if(paymentType.equals("COD"))where+=" AND payment_type IN ('COD','CASH_ON_DELIVERY')";
+            else {where+=" AND payment_type=?";args.add(paymentType);}
+        }
+        if(from!=null){where+=" AND created_at>=?";args.add(Timestamp.from(from.atStartOfDay(java.time.ZoneOffset.UTC).toInstant()));}
+        if(to!=null){where+=" AND created_at<?";args.add(Timestamp.from(to.plusDays(1).atStartOfDay(java.time.ZoneOffset.UTC).toInstant()));}
+        var counts=new java.util.LinkedHashMap<String,Long>();
+        jdbc.query("SELECT status,count(*) AS count FROM ordering.orders"+where+" GROUP BY status ORDER BY status",(rs,row)->{
+            counts.put(rs.getString("status"),rs.getLong("count"));return 0;
+        },args.toArray());
+        var selected=new java.util.LinkedHashMap<>(counts);
+        if(status!=null){selected.entrySet().removeIf(entry->!entry.getKey().equals(status.name()));where+=" AND status=?";args.add(status.name());}
+        long total=selected.values().stream().mapToLong(Long::longValue).sum();
+        long needsAction=java.util.List.of("PENDING","CONFIRMED","PROCESSING").stream().mapToLong(value->selected.getOrDefault(value,0L)).sum();
+        var summary=new VisibleSummary(total,needsAction,selected.getOrDefault("SHIPPED",0L),selected.getOrDefault("DELIVERED",0L),counts);
+        args.add(safeSize);args.add((long)safePage*safeSize);
+        return new VisibleSearch(jdbc.query("SELECT * FROM ordering.orders"+where+" ORDER BY created_at DESC,id LIMIT ? OFFSET ?",this::map,args.toArray()),summary);
     }
 
     @Transactional

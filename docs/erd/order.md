@@ -13,12 +13,26 @@ erDiagram
         text resource_id
         timestamptz created_at
     }
+    admin_creation_requests {
+        text scope PK
+        text actor_id PK
+        uuid request_key PK
+        jsonb submission
+        jsonb response
+        timestamptz created_at
+    }
+    admin_manual_orders {
+        text order_id PK,FK
+        text created_by
+        timestamptz created_at
+    }
     admin_order_notes {
         text order_id PK,FK
         text note
         text updated_by
         timestamptz updated_at
     }
+    ordering_orders ||--o| admin_manual_orders : "order_id"
     ordering_orders ||--o| admin_order_notes : "order_id"
 ```
 

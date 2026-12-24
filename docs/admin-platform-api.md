@@ -141,9 +141,13 @@ các service dùng Bearer; cấu hình AUTH_URL đúng khi chạy nhiều máy/c
 Giữ INTERNAL_API_KEY và cơ chế service-to-service cũ; không mở route nội bộ qua
 Gateway. Khóa tài khoản không xóa đơn và không hủy nghiệp vụ đang chạy.
 
-Bản bổ sung [đơn quản trị/kho/khôi phục](admin-order-warehouse-api.md) đã có mã
-nguồn và được kiểm thử trên E2E; Catalog V10/V11, Order V7 chờ phê duyệt triển
-khai lên DB chính.
+Bản bổ sung [đơn quản trị/kho/khôi phục](admin-order-warehouse-api.md) đã được
+kiểm thử trên E2E và triển khai chính ngày23/12/2026. Catalog V10/V11, Order V7
+đã áp dụng;7 dịch vụ UP,52 bảng cũ bảo toàn dữ liệu,24 kiểm tra HTTP sau triển
+khai đạt. Admin localhost:5174 dùng Gateway8080. OWNER đầu tiên đã được khởi tạo
+cho tài khoản đăng ký do người dùng chỉ định; phiên cũ bị thu hồi và có audit.
+Đăng nhập lại bằng mật khẩu hiện có. Không dùng dữ liệu
+kinh doanh chính để chạy các ca ghi thử.
 
 Còn riêng: loyalty/điểm; editorial/outfit CMS; traffic/funnel, giá vốn và lợi nhuận;
 push/hẹn giờ; cổng thanh toán, đối soát, carrier và tự động hoàn/đổi/restock.

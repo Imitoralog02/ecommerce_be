@@ -3,7 +3,8 @@
 Phạm vi hiện tại: tài khoản, catalog, địa chỉ/wishlist, giỏ, COD, khuyến mãi,
 Flash Sale, giao hàng, ảnh, đánh giá, đổi trả thủ công, hỗ trợ và quản trị nội bộ.
 Giữ PostgreSQL theo service/schema theo module; giỏ/cache dùng Redis. Thanh toán
-online, chuyển tiền hoàn tự động, đa kho và nhiều điểm nhận chưa được tích hợp.
+online, chuyển tiền hoàn tự động và nhiều điểm nhận chưa được tích hợp. Đa kho
+đã triển khai; tồn hiện hữu được đưa vào Kho mặc định.
 Hợp đồng quản trị mới: [admin-platform-api.md](admin-platform-api.md); ảnh, đánh
 giá và đổi trả có hướng dẫn riêng trong thư mục docs. Các số liệu dọn dữ liệu
 ngày 17/12 bên dưới là lịch sử, không phải số lượng bảng/tài khoản hiện tại.
@@ -277,14 +278,20 @@ DLT/replay tự động cho message độc hoặc nghiệp vụ thông báo mark
 | payment.cod_collections | Order PK/FK, tiền phải thu/đã thu, currency, status, reference/người/thời điểm thu, legacy_unverified; CHECK bằng chứng theo trạng thái. |
 | ordering.order_events | Event PK, order FK, unique order/sequence, trạng thái/tác nhân/lý do/payload, version; lease/retry/published metadata. Hợp nhất từ bảng cũ, không có hai log lâu dài. |
 
-Bản nâng cấp đơn quản trị/kho đã kiểm thử trên DB riêng, chưa áp dụng lên DB chính:
-Auth V7, Catalog V11, Customer V8, Order V7, Notification V5 (38 migration,64 bảng:
-Auth7/Catalog25/Customer16/Order11/Notification5). Bổ sung Catalog V10/V11 và Order V7;
-chỉ tạo Kho mặc định cho tồn/hold hiện có.216 tests backend đạt, có kiểm thử nâng
-cấp bảo toàn dữ liệu cũ.5 backup DB chính đã phục hồi kiểm chứng trước rollout;
-rollout7 dịch vụ chính đang chờ phê duyệt. Xem docs/admin-order-warehouse-api.md.
+Bản nâng cấp đơn quản trị/kho đã áp dụng lên DB chính ngày23/12/2026 sau khi
+người dùng phê duyệt: Auth V7, Catalog V11, Customer V8, Order V7, Notification V5
+(38 migration,64 bảng: Auth7/Catalog25/Customer16/Order11/Notification5). Catalog
+V10/V11 và Order V7 đã chạy; chỉ tạo Kho mặc định cho tồn/hold hiện có.216 tests
+backend đạt. Năm backup DB chính được restore đối chiếu trước rollout; sau nạp7
+dịch vụ, dữ liệu trên các cột cũ của52 bảng khớp toàn bộ.140 biến thể có140 số dư
+kho; sai lệch available/hold, số âm và các kiểm tra toàn vẹn đều bằng0.24 kiểm tra
+HTTP sau triển khai đạt; canonical ERD được sinh từ schema chính đã nâng cấp.
+Backup hiện hành trong frontend .dart_tool/admin-e2e/
+pre-upgrade-backup-20261223T085246Z; log/metadata cùng thư mục, không đưa vào Git.
+Xem docs/admin-order-warehouse-api.md.
 
-Sau tích hợp media/review/return/admin ngày 22/12 có 57 bảng vật lý, gồm cả
+Mốc lịch sử trước nâng cấp: sau tích hợp media/review/return/admin ngày22/12
+có57 bảng vật lý, gồm cả
 Flyway và bảng khóa/audit: Auth7, Catalog20, Customer16, Order9, Notification5.
 ERD được sinh lại từ schema đang chạy trong docs/erd. Các bảng mới chi tiết ở
 [admin-platform-api.md](admin-platform-api.md), [media-api.md](media-api.md),
@@ -294,10 +301,10 @@ và DATE ETA phục vụ trực tiếp các luồng trên. Không thêm database
 
 ## Triển khai Flyway và bảo toàn dữ liệu
 
-Bộ hiện tại: Auth V7, Catalog V9, Customer V8, Order V6, Notification V5, tổng
-35 migration. Đợt dọn 17/12 trước đó có 26 file; media/review/return và admin dùng
+Bộ hiện tại: Auth V7, Catalog V11, Customer V8, Order V7, Notification V5, tổng
+38 migration. Đợt dọn17/12 trước đó có26 file; media/review/return và admin dùng
 phiên bản mới bổ sung, không viết lại SQL đã áp dụng. Phiên bản kế tiếp tương ứng
-8/10/9/7/6. Không sửa V1/V2, clean/repair hoặc xóa lịch sử Flyway. Các dump đã
+8/12/9/8/6. Không sửa V1/V2, clean/repair hoặc xóa lịch sử Flyway. Các dump đã
 publish trong D:\PostgreSQL là bản lịch sử trước các thay đổi mới, cần migrate
 và kiểm tra trên DB rỗng khi khôi phục; đợt này không publish dump mới.
 

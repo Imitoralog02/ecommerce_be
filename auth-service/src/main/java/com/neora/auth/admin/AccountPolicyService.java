@@ -26,7 +26,7 @@ public class AccountPolicyService implements AccountPolicyChecker {
         boolean read=method.equals("GET");
         boolean allowed=switch(scope) {
             case "OPERATIONS" -> orderHistory || path.startsWith("/api/v1/admin/orders") || path.startsWith("/api/v1/admin/order-notes") || path.endsWith("/fulfillment") || path.startsWith("/api/v1/admin/returns") || path.startsWith("/api/v1/admin/reports") || read && path.startsWith("/api/v1/admin/customers");
-            case "CATALOG" -> List.of("/api/v1/admin/products","/api/v1/admin/categories","/api/v1/admin/catalog-images","/api/v1/admin/banners","/api/v1/admin/storefront-config","/api/v1/admin/flash-sales","/api/v1/admin/warehouses").stream().anyMatch(path::startsWith);
+            case "CATALOG" -> read && path.equals("/api/v1/admin/orders/product-sales") || List.of("/api/v1/admin/products","/api/v1/admin/categories","/api/v1/admin/catalog-images","/api/v1/admin/banners","/api/v1/admin/storefront-config","/api/v1/admin/flash-sales","/api/v1/admin/warehouses").stream().anyMatch(path::startsWith);
             case "SUPPORT" -> orderHistory || path.equals("/api/v1/admin/customers/recipients") && method.equals("POST") || List.of("/api/v1/admin/reviews","/api/v1/admin/tickets","/api/v1/admin/campaigns","/api/v1/admin/promotions").stream().anyMatch(path::startsWith) || read && (path.startsWith("/api/v1/admin/customers") || path.startsWith("/api/v1/admin/orders"));
             default -> false;
         };
