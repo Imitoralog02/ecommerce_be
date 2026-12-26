@@ -111,9 +111,15 @@ public class OrderRepository {
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public VisibleSearch searchVisible(int page,int size,String keyword,OrderStatus status,String customerId,
             String paymentType,java.time.LocalDate from,java.time.LocalDate to) {
+        return searchVisible(page,size,keyword,status,customerId,paymentType,from,to,com.neora.shared.admin.ReportDataScope.BUSINESS);
+    }
+
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public VisibleSearch searchVisible(int page,int size,String keyword,OrderStatus status,String customerId,
+            String paymentType,java.time.LocalDate from,java.time.LocalDate to,com.neora.shared.admin.ReportDataScope dataScope) {
         int safePage=Math.max(0,page),safeSize=Math.clamp(size,1,100);
         if(from!=null&&to!=null&&to.isBefore(from))throw new IllegalArgumentException("Ngày kết thúc phải sau ngày bắt đầu.");
-        String where=" WHERE status <> 'ABANDONED'";
+        String where=" WHERE status <> 'ABANDONED' AND "+dataScope.predicate("ordering.orders.user_id");
         var args=new ArrayList<Object>();
         String pattern=AdminSearch.pattern(keyword);
         if(keyword!=null&&!keyword.isBlank()){where+=" AND "+AdminSearch.contains("concat_ws(' ',id,recipient_name,phone,tracking_number)");args.add(pattern);}

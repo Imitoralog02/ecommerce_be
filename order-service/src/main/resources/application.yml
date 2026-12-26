@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${ORDER_DB_URL:jdbc:postgresql://127.0.0.1:5433/ecommerce_order}
     username: ${ORDER_DB_USERNAME:ecommerce}
-    password: ${POSTGRES_PASSWORD}
+    password: ${ORDER_DB_PASSWORD:${POSTGRES_PASSWORD}}
   flyway:
     enabled: true
     default-schema: public

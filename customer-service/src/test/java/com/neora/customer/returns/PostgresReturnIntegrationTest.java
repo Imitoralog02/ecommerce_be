@@ -39,6 +39,23 @@ class PostgresReturnIntegrationTest {
     UUID photo(String user,MediaPurpose purpose) { return UUID.fromString(media.create(user,purpose,new ImageNormalizer.Image(payload,1,1)).id()); }
     ReturnController.StatusUpdate update(ReturnResponse.Status next) { return new ReturnController.StatusUpdate(next,"Đã kiểm tra bước xử lý",null,null); }
 
+    @SuppressWarnings("unchecked") @Test void qaRefundIsExcludedByDefaultButOwnedCaseAndAuditRemainVisible(){
+        String user=unique();var created=create(user,UUID.randomUUID(),input(unique(),ReturnRequest.Solution.REFUND,1,List.of()));
+        UUID id=UUID.fromString(created.id());
+        for(var status:List.of(APPROVED,RETURN_IN_TRANSIT,RECEIVED))requests.advance(id,"admin",update(status));
+        requests.advance(id,"admin",new ReturnController.StatusUpdate(REFUND_RECORDED,"Kiểm thử hoàn tiền","QA-"+id,BigDecimal.valueOf(1000)));
+        db.jdbc().update("INSERT INTO reporting.test_accounts(user_id,reason,classified_by) VALUES (?,'Disposable fixture','test')",user);
+        var api=new com.neora.customer.admin.RefundReportController(db.jdbc());
+        var actor=new com.neora.shared.security.AuthenticatedUser("admin","admin@example.test","ADMIN");
+        var day=java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+        java.util.function.ToLongFunction<com.neora.shared.admin.ReportDataScope> total=scope->{var report=(Map<String,Object>)api.report(actor,day,day,scope);return ((List<Map<String,Object>>)report.get("refunds")).stream().mapToLong(row->((Number)row.get("refunded")).longValue()).sum();};
+        assertThat(total.applyAsLong(com.neora.shared.admin.ReportDataScope.ALL)-total.applyAsLong(com.neora.shared.admin.ReportDataScope.BUSINESS)).isEqualTo(total.applyAsLong(com.neora.shared.admin.ReportDataScope.QA));
+        assertThat(total.applyAsLong(com.neora.shared.admin.ReportDataScope.QA)).isEqualTo(1000);
+        assertThat(requests.list(user,null,0,20).totalElements()).isEqualTo(1);
+        assertThat(requests.list(user,null,0,20,com.neora.shared.admin.ReportDataScope.BUSINESS).totalElements()).isZero();
+        assertThat(requests.get(user,id).events()).hasSize(5);
+    }
+
     @Test void evidenceIsPrivateAndSurvivesDeletingOriginal() {
         String user=unique(),other=unique();UUID original=photo(user,MediaPurpose.RETURN_EVIDENCE);
         var receipt=create(user,UUID.randomUUID(),input(unique(),ReturnRequest.Solution.EXCHANGE,1,List.of(original)));

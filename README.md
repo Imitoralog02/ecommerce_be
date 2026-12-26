@@ -1,18 +1,29 @@
 # NÉORA Ecommerce Backend
 
 Hướng dẫn chạy backend trên **Windows + PowerShell**. Các service Spring Boot
-chạy trên máy bằng Gradle; Docker Compose chạy PostgreSQL, Redis, Kafka và Mailpit.
+chạy trên máy bằng bộ quản lý dev hoặc Gradle; Docker Compose chạy PostgreSQL, Redis, Kafka và Mailpit.
 Flutter gọi API qua **`http://localhost:8080/api/v1`**.
 
 Các API quản trị và giới hạn mới được mô tả trong [docs/admin-platform-api.md](docs/admin-platform-api.md).
 Nhân viên dùng OWNER/OPERATIONS/CATALOG/SUPPORT; khóa/đổi quyền thu hồi phiên.
 Thông báo chiến dịch hiện chỉ vào hộp thư app, chưa tích hợp FCM/APNs.
 
+Cấu hình production/staging bắt buộc secret riêng, CORS allowlist, rate limit
+login/register dùng Redis và giới hạn body/header. Xem [hướng dẫn bảo mật và
+triển khai](docs/production-security.md), template [.env.production.example](.env.production.example).
+Các hướng dẫn localhost bên dưới dành cho dev; Java -jar không tự nạp dotenv.
+7 service dev hiện đã cập nhật và nghiệm thu Auth/catalog trên emulator;
+[báo cáo rollout và bảo toàn dữ liệu](docs/dev-backend-rollout.md) ghi nhận JAR,
+backup và kết quả lượt cập nhật. Build mới không tự restart process hiện tại.
+Bộ quản lý [7 service dev](docs/dev-service-manager.md) cung cấp start/stop/status,
+restart/rollback, log và tự phục hồi JVM; tự đọc và giữ cấu hình dotenv riêng.
+Đã áp dụng cho cả7 service hiện có; dùng `status` để xem PID/release hiện tại.
+
 ## 1. Yêu cầu
 
 - **JDK 21**, biến `JAVA_HOME` trỏ đến thư mục JDK, không trỏ vào thư mục `bin`.
 - **Docker Desktop** đang chạy, dùng Linux containers và có lệnh `docker compose`.
-- **PowerShell** để chạy các script trong `scripts/`.
+- **PowerShell 7.2+** và **Node 20+** cho bộ quản lý service trong `scripts/`.
 - Kết nối Internet cho lần đầu tải Gradle, thư viện Java và Docker images.
 
 Không cần cài Gradle riêng: dự án có `gradlew.bat`. pgAdmin là công cụ xem database
@@ -136,9 +147,27 @@ môi trường demo/test riêng theo [hướng dẫn dữ liệu](docs/database.
 
 ## 5. Khởi động bảy service
 
-Mở **bảy terminal riêng**, tất cả ở thư mục gốc dự án. Chạy một lệnh trong mỗi
-terminal theo thứ tự dưới đây; chờ service báo `Started ...` trước khi tiếp tục.
-Lệnh `bootRun` giữ terminal để hiển thị log, không tự thoát khi server sẵn sàng.
+Dùng bộ quản lý sau khi Docker Compose và database đã sẵn sàng:
+
+```powershell
+# Lần đầu cần build và nhập snapshot; import không thay service đang chạy.
+.\gradlew.bat bootJar
+.\scripts\dev-services.ps1 release
+.\scripts\dev-services.ps1 start
+.\scripts\dev-services.ps1 status
+.\scripts\dev-services.ps1 logs auth -Follow
+```
+
+Các lần sau dùng `start`, không cần build/import lại. Khi triển khai code mới,
+import snapshot rồi `restart -ReleaseId <ReleaseId>` với ID nhận được từ output.
+Xem [hướng dẫn đầy đủ](docs/dev-service-manager.md) về rollback, log, cấu hình
+được giữ cố định và cách tiếp quản service có sẵn. Không chạy thêm `bootRun`
+trên cùng cổng khi manager đang quản lý service.
+
+Khi cần debug thủ công, dừng đúng service bằng manager trước, rồi mở terminal
+riêng và chạy `bootRun` tương ứng. Lệnh này giữ terminal để hiển thị log:
+
+Thoát `bootRun` bằng Ctrl+C trước khi dùng manager start lại service đó.
 
 | Thứ tự | Service | Cổng | Lệnh trong terminal riêng |
 | --- | --- | --- | --- |
@@ -155,7 +184,7 @@ Worker xử lý đơn hàng và sự kiện hoạt động trong các phiên ch�
 
 ## 6. Kiểm tra đã chạy thành công
 
-Trong terminal thứ tám, kiểm tra health của cả bảy service:
+Chạy `scripts/dev-services.ps1 status`, hoặc kiểm tra trực tiếp health của cả bảy service:
 
 ```powershell
 8080..8086 | ForEach-Object {
@@ -274,6 +303,7 @@ giao dịch qua API đang được trỏ tới.
 | Gateway trả lỗi kết nối service | Kiểm tra health từng service; Gateway cần các service đích đang chạy, không chỉ các container Docker. |
 | Không có sản phẩm trên database mới | Seed mặc định tắt. Chọn khôi phục bộ SQL trên database trống hoặc chuẩn bị dữ liệu trong môi trường demo riêng. |
 
+Log manager nằm trong `.local-runtime/dev-services/logs/`; xem bằng action `logs`.
 Log `bootRun` nằm trong terminal service. Log migrate/integration nằm trong
 `.local-runtime/`; xem thêm log hạ tầng bằng:
 

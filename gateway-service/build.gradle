@@ -1,7 +1,12 @@
 plugins { id 'java'; id 'org.springframework.boot'; id 'io.spring.dependency-management' }
 dependencies {
+    implementation project(':http-guard')
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    inputs.property('guardRedisTestPort', providers.environmentVariable('GUARD_REDIS_TEST_PORT').orElse(''))
 }

@@ -47,6 +47,11 @@ public class RefreshTokenService {
         return new RotatedToken(userId, issue(userId));
     }
 
+    public String owner(String token) {
+        return sessions.owner(validHash(token), Instant.now())
+                .orElseThrow(() -> new BadCredentialsException("invalid refresh token"));
+    }
+
     public void revoke(String token) {
         String id = validHash(token);
         sessions.revoke(id, Instant.now());

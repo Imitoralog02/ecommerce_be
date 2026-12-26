@@ -32,6 +32,13 @@ public class RefreshSessionRepository {
                 .stream().findFirst();
     }
 
+    public Optional<String> owner(String id, Instant now) {
+        return jdbc.query("""
+                SELECT user_id FROM session.refresh_sessions
+                WHERE id=? AND expires_at>? AND consumed_at IS NULL AND revoked_at IS NULL
+                """, (rs, row) -> rs.getString("user_id"), id, Timestamp.from(now)).stream().findFirst();
+    }
+
     public void revoke(String id, Instant now) {
         jdbc.update("UPDATE session.refresh_sessions SET revoked_at = ? WHERE id = ? AND consumed_at IS NULL",
                 Timestamp.from(now), id);

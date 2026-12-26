@@ -16,4 +16,5 @@ dependencies {
 tasks.named('test') {
     // Switching PostgreSQL integration tests on/off must invalidate Gradle's test result cache.
     inputs.property('authTestDbUrl', providers.environmentVariable('AUTH_TEST_DB_URL').orElse(''))
+    inputs.property('guardRedisTestPort', providers.environmentVariable('GUARD_REDIS_TEST_PORT').orElse(''))
 }

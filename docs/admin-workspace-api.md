@@ -21,6 +21,13 @@ Read model có page/count/summary trong REPEATABLE_READ.
 
 ## Order và báo cáo
 
+Các report workspace/orders/refunds, tìm đơn, customer-summary, product-sales
+và customer directory nhận `dataScope=BUSINESS|QA|ALL`, mặc định `BUSINESS`.
+Phân loại QA theo ID tài khoản chuyên biệt trong `reporting.test_accounts`;
+phân trang, tổng hợp và export phải cùng scope. `/admin/returns` giữ mặc định
+`ALL` cho client cũ; giao diện mới gửi scope rõ ràng. Quyền staff, chi tiết đơn,
+chứng từ và audit giữ hợp đồng hiện có. Xem [hợp đồng P1](p1-fixes.md).
+
 GET `/admin/orders` bổ sung customerId,paymentType,from,to (ngày UTC, bao gồm
 toàn bộ ngày cuối). Giữ wrapper cũ; summary.statusCounts đếm các trạng thái
 trước lọc status đang chọn, các tiêu chí khác vẫn áp dụng. Không trả ABANDONED.

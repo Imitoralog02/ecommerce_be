@@ -8,6 +8,7 @@ import com.neora.shared.error.NotFoundException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.dao.DuplicateKeyException;
 
 import java.time.Instant;
@@ -28,6 +29,7 @@ public class AuthService {
         this.refreshTokens = refreshTokens;
     }
 
+    @Transactional
     public AuthResponse register(RegisterRequest request) {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         if (users.existsByEmailIgnoreCase(email)) throw new ConflictException("Email đã được sử dụng");
@@ -43,18 +45,24 @@ public class AuthService {
         return response(user);
     }
 
+    @Transactional
     public AuthResponse login(LoginRequest request) {
-        UserAccount user = users.findByEmailIgnoreCase(request.email().trim().toLowerCase(Locale.ROOT))
+        UserAccount user = users.findByEmailIgnoreCaseForUpdate(request.email().trim().toLowerCase(Locale.ROOT))
                 .orElseThrow(() -> new BadCredentialsException("invalid"));
         if (!passwords.matches(request.password(), user.passwordHash())) throw new BadCredentialsException("invalid");
         users.requireEnabled(user.id());
         return response(user);
     }
 
+    @Transactional
     public AuthResponse refresh(String refreshToken) {
-        RefreshTokenService.RotatedToken rotated = refreshTokens.rotate(refreshToken);
-        UserAccount user = find(rotated.userId());
+        // Use the same user-before-session lock order as password/role changes.
+        // Rotation revalidates the token after waiting for a concurrent reset.
+        String userId = refreshTokens.owner(refreshToken);
+        UserAccount user = users.findByIdForUpdate(userId)
+                .orElseThrow(() -> new BadCredentialsException("invalid"));
         users.requireEnabled(user.id());
+        RefreshTokenService.RotatedToken rotated = refreshTokens.rotate(refreshToken);
         return response(user, rotated.token());
     }
 

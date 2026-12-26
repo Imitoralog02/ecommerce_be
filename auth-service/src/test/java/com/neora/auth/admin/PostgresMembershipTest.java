@@ -34,4 +34,18 @@ class PostgresMembershipTest {
         assertThatThrownBy(()->api.edit(support,"customer",UUID.randomUUID(),new CustomerWorkspaceController.MembershipEdit(200,null,"Tri ân khách hàng"))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         assertThat(((Map<?,?>)api.directory(owner,0,20,"0901234567",CustomerWorkspaceController.Group.ALL)).get("searchScope")).isEqualTo("ALL");
     }
+
+    @SuppressWarnings("unchecked") @Test void directoryScopeUsesExplicitIdsNotEmailOrNamePatterns(){
+        String suffix=UUID.randomUUID().toString(),business="qa-real-"+suffix,qa="fixture-"+suffix;
+        account(business,"CUSTOMER","OWNER");account(qa,"CUSTOMER","OWNER");
+        db.jdbc().update("INSERT INTO reporting.test_accounts(user_id,reason,classified_by) VALUES (?,'Disposable fixture','test')",qa);
+        for(var scope:com.neora.shared.admin.ReportDataScope.values()){
+            var result=(Map<String,Object>)api.directory(owner,0,100,suffix,CustomerWorkspaceController.Group.ALL,scope);
+            var page=(com.neora.shared.admin.AdminOperations.Page<Map<String,Object>>)result.get("customers");
+            assertThat(page.totalElements()).isEqualTo(scope==com.neora.shared.admin.ReportDataScope.ALL?2:1);
+            if(scope==com.neora.shared.admin.ReportDataScope.BUSINESS)assertThat(page.content().getFirst().get("id")).isEqualTo(business);
+            assertThat(((Map<?,?>)result.get("summary")).get("total")).isEqualTo(page.totalElements());
+        }
+        assertThat(db.jdbc().queryForObject("SELECT count(*) FROM account.users WHERE id=?",Long.class,qa)).isEqualTo(1);
+    }
 }

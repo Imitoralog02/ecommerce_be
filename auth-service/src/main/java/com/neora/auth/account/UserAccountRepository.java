@@ -35,6 +35,15 @@ public class UserAccountRepository {
         return jdbc.query("SELECT * FROM account.users WHERE id = ?", USER, id).stream().findFirst();
     }
 
+    public Optional<UserAccount> findByEmailIgnoreCaseForUpdate(String email) {
+        return jdbc.query("SELECT * FROM account.users WHERE LOWER(email)=LOWER(?) FOR UPDATE", USER, email)
+                .stream().findFirst();
+    }
+
+    public Optional<UserAccount> findByIdForUpdate(String id) {
+        return jdbc.query("SELECT * FROM account.users WHERE id=? FOR UPDATE", USER, id).stream().findFirst();
+    }
+
     public UserAccount insert(UserAccount user) {
         String id = user.id() == null ? UUID.randomUUID().toString() : user.id();
         jdbc.update("""
@@ -59,7 +68,7 @@ public class UserAccountRepository {
     }
 
     public boolean updatePassword(String id, String passwordHash, Instant now) {
-        return jdbc.update("UPDATE account.users SET password_hash = ?, updated_at = ? WHERE id = ?",
+        return jdbc.update("UPDATE account.users SET password_hash = ?, security_version=security_version+1, updated_at = ? WHERE id = ?",
                 passwordHash, Timestamp.from(now), id) == 1;
     }
 }

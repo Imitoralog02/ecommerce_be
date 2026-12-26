@@ -1,6 +1,7 @@
 package com.neora.order.admin;
 
 import com.neora.shared.admin.AdminOperations;
+import com.neora.shared.admin.ReportDataScope;
 import com.neora.shared.error.NotFoundException;
 import com.neora.shared.security.AuthenticatedUser;
 import jakarta.validation.Valid;
@@ -17,12 +18,17 @@ import java.util.*;
 public class OrderReportsController {
     private final JdbcTemplate jdbc;
     public OrderReportsController(JdbcTemplate jdbc){this.jdbc=jdbc;}
-    @GetMapping("/api/v1/admin/reports/orders") public Object report(@AuthenticationPrincipal AuthenticatedUser user,@RequestParam LocalDate from,@RequestParam LocalDate to){
+    public Object report(AuthenticatedUser user,LocalDate from,LocalDate to){return report(user,from,to,ReportDataScope.BUSINESS);}
+    private String scopedOrders(ReportDataScope scope) {
+        return "WITH scoped_orders AS (SELECT scope_order.* FROM ordering.orders scope_order WHERE "
+                +scope.predicate("scope_order.user_id")+") ";
+    }
+    @GetMapping("/api/v1/admin/reports/orders") public Object report(@AuthenticationPrincipal AuthenticatedUser user,@RequestParam LocalDate from,@RequestParam LocalDate to,@RequestParam(defaultValue="BUSINESS") ReportDataScope dataScope){
         AdminOperations.require(user);if(to.isBefore(from)||to.isAfter(from.plusDays(365)))throw new IllegalArgumentException("Chọn khoảng ngày tối đa 366 ngày");
         var start=Timestamp.from(from.atStartOfDay(ZoneOffset.UTC).toInstant());var end=Timestamp.from(to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
-        var orders=jdbc.queryForList("SELECT (created_at AT TIME ZONE 'UTC')::date::text AS day,count(*) AS orders,COALESCE(sum(total),0) AS ordered_value FROM ordering.orders WHERE created_at>=? AND created_at<? AND status<>'ABANDONED' GROUP BY day ORDER BY day",start,end);
-        var cod=jdbc.queryForList("SELECT (collected_at AT TIME ZONE 'UTC')::date::text AS day,count(*) AS receipts,COALESCE(sum(amount_collected),0) AS collected FROM payment.cod_collections WHERE status='COLLECTED' AND NOT legacy_unverified AND collected_at>=? AND collected_at<? GROUP BY day ORDER BY day",start,end);
-        return Map.of("from",from,"to",to,"timezone","UTC","orders",orders,"cod",cod);
+        var orders=jdbc.queryForList(scopedOrders(dataScope)+"SELECT (created_at AT TIME ZONE 'UTC')::date::text AS day,count(*) AS orders,COALESCE(sum(total),0) AS ordered_value FROM scoped_orders WHERE created_at>=? AND created_at<? AND status<>'ABANDONED' GROUP BY day ORDER BY day",start,end);
+        var cod=jdbc.queryForList(scopedOrders(dataScope)+"SELECT (collected_at AT TIME ZONE 'UTC')::date::text AS day,count(*) AS receipts,COALESCE(sum(amount_collected),0) AS collected FROM payment.cod_collections c JOIN scoped_orders o ON o.id=c.order_id WHERE c.status='COLLECTED' AND NOT legacy_unverified AND collected_at>=? AND collected_at<? GROUP BY day ORDER BY day",start,end);
+        return Map.of("from",from,"to",to,"timezone","UTC","dataScope",dataScope.name(),"orders",orders,"cod",cod);
     }
     public record Note(@NotNull @Size(max=3000) String note){}
     @GetMapping("/api/v1/admin/order-notes/{id}") public Object note(@AuthenticationPrincipal AuthenticatedUser user,@PathVariable String id){AdminOperations.require(user);exists(id);return jdbc.queryForList("SELECT note,updated_by,updated_at FROM admin.order_notes WHERE order_id=?",id).stream().findFirst().orElse(Map.of("note",""));}

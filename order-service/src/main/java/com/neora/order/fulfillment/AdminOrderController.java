@@ -28,6 +28,11 @@ public class AdminOrderController {
         return list(user,page,size,keyword,status,null,null,null,null);
     }
 
+    public PageResponse list(AuthenticatedUser user,int page,int size,String keyword,OrderStatus status,String customerId,
+            String paymentType,java.time.LocalDate from,java.time.LocalDate to) {
+        return list(user,page,size,keyword,status,customerId,paymentType,from,to,com.neora.shared.admin.ReportDataScope.BUSINESS);
+    }
+
     @GetMapping
     public PageResponse list(@AuthenticationPrincipal AuthenticatedUser user,
                              @RequestParam(defaultValue = "0") int page,
@@ -37,15 +42,16 @@ public class AdminOrderController {
                              @RequestParam(required = false) String customerId,
                              @RequestParam(required = false) String paymentType,
                              @RequestParam(required = false) java.time.LocalDate from,
-                             @RequestParam(required = false) java.time.LocalDate to) {
+                             @RequestParam(required = false) java.time.LocalDate to,
+                             @RequestParam(defaultValue="BUSINESS") com.neora.shared.admin.ReportDataScope dataScope) {
         requireAdmin(user);
         int safePage = Math.max(0, page);
         int safeSize = Math.min(100, Math.max(1, size));
-        var search = orders.searchVisible(safePage, safeSize, keyword, status, customerId, paymentType, from, to);
+        var search = orders.searchVisible(safePage, safeSize, keyword, status, customerId, paymentType, from, to, dataScope);
         long total = search.summary().total();
         List<AdminOrder> content = search.content().stream().map(AdminOrder::from).toList();
         return new PageResponse(content, safePage, safeSize, total,
-                total == 0 ? 0 : (int) Math.ceil((double) total / safeSize), search.summary(), "ALL");
+                total == 0 ? 0 : (int) Math.ceil((double) total / safeSize), search.summary(), "ALL", dataScope.name());
     }
 
     @GetMapping("/{id}")
@@ -67,5 +73,5 @@ public class AdminOrderController {
     }
 
     public record PageResponse(List<AdminOrder> content, int page, int size, long totalElements, int totalPages,
-                               OrderRepository.VisibleSummary summary, String searchScope) {}
+                               OrderRepository.VisibleSummary summary, String searchScope, String dataScope) {}
 }

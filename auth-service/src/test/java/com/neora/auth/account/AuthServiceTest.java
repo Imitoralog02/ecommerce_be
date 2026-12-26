@@ -40,7 +40,7 @@ class AuthServiceTest {
 
     @Test
     void loginReturnsBothTokens() {
-        when(users.findByEmailIgnoreCase("ana@example.com")).thenReturn(Optional.of(user));
+        when(users.findByEmailIgnoreCaseForUpdate("ana@example.com")).thenReturn(Optional.of(user));
         when(passwords.matches("password123", "encoded")).thenReturn(true);
 
         AuthResponse response = auth.login(new LoginRequest("  Ana@Example.com  ", "password123"));
@@ -55,7 +55,8 @@ class AuthServiceTest {
     void refreshUsesRotatedToken() {
         when(refreshTokens.rotate("old-token")).thenReturn(new RefreshTokenService.RotatedToken("user-1",
                 new RefreshTokenService.IssuedToken("new-token", 2592000)));
-        when(users.findById("user-1")).thenReturn(Optional.of(user));
+        when(refreshTokens.owner("old-token")).thenReturn("user-1");
+        when(users.findByIdForUpdate("user-1")).thenReturn(Optional.of(user));
 
         AuthResponse response = auth.refresh("old-token");
 

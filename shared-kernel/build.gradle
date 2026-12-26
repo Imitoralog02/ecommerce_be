@@ -9,6 +9,7 @@ dependencyManagement {
 }
 
 dependencies {
+    api project(':http-guard')
     api 'org.springframework.boot:spring-boot-starter-data-redis'
     api 'org.springframework.boot:spring-boot-starter-security'
     api 'org.springframework.boot:spring-boot-starter-webmvc'

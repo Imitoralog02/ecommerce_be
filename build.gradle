@@ -30,9 +30,17 @@ allprojects {
 subprojects {
 	plugins.withId('org.springframework.boot') {
 		tasks.named('bootRun') {
-			localEnv.each { name, value ->
-				if (!System.getenv().containsKey(name)) {
-					environment name, value
+			doFirst {
+				// Do not accidentally carry development credentials into a strict profile.
+				def requestedProfiles = [System.getenv('SPRING_PROFILES_ACTIVE'), System.getenv('SPRING_PROFILES_INCLUDE'),
+					systemProperties['spring.profiles.active'], systemProperties['spring.profiles.include'],
+					localEnv['SPRING_PROFILES_ACTIVE'], localEnv['SPRING_PROFILES_INCLUDE'], (args ?: []).join(' ')].findAll { it }.join(',')
+				def strictProfile = requestedProfiles =~ /(?i)(production|staging|prod)(?=,|\s|$)/
+				if (!strictProfile && providers.gradleProperty('loadLocalEnv').orElse('true').get() == 'true') {
+					localEnv.each { name, value ->
+						if (!System.getenv().containsKey(name)) { environment name, value }
+					}
+					if (!localEnv.isEmpty()) { systemProperty 'app.local-env-loaded', 'true' }
 				}
 			}
 		}

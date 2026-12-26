@@ -34,9 +34,10 @@ public class ReturnController {
     public ResponseEntity<ReturnResponse> cancel(@AuthenticationPrincipal AuthenticatedUser user,@PathVariable UUID id) { return privateResponse(requests.cancel(user.id(),id)); }
     @GetMapping("/api/v1/returns/{id}/images/{image}")
     public ResponseEntity<byte[]> image(@AuthenticationPrincipal AuthenticatedUser user,@PathVariable UUID id,@PathVariable UUID image) { return photo(requests.image(user.id(),id,image)); }
+    public ResponseEntity<ReturnResponse.Page> adminList(AuthenticatedUser user,int page,int size) {return adminList(user,page,size,com.neora.shared.admin.ReportDataScope.ALL);}
     @GetMapping("/api/v1/admin/returns")
-    public ResponseEntity<ReturnResponse.Page> adminList(@AuthenticationPrincipal AuthenticatedUser user,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size) {
-        admin(user); return privateResponse(requests.list(null,null,page,size));
+    public ResponseEntity<ReturnResponse.Page> adminList(@AuthenticationPrincipal AuthenticatedUser user,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="ALL") com.neora.shared.admin.ReportDataScope dataScope) {
+        admin(user); return privateResponse(requests.list(null,null,page,size,dataScope));
     }
     @GetMapping("/api/v1/admin/returns/{id}")
     public ResponseEntity<ReturnResponse> adminGet(@AuthenticationPrincipal AuthenticatedUser user,@PathVariable UUID id) { admin(user);return privateResponse(requests.get(requests.owner(id),id)); }

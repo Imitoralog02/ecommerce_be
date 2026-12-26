@@ -81,8 +81,13 @@ public class ReturnRepository {
     public String owner(UUID id) { return jdbc.query("SELECT user_id FROM aftersale.requests WHERE id=?",(rs,n)->rs.getString(1),id).stream().findFirst().orElseThrow(this::missing); }
     @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public ReturnResponse.Page list(String user,String order,int page,int size) {
+        return list(user,order,page,size,com.neora.shared.admin.ReportDataScope.ALL);
+    }
+    @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+    public ReturnResponse.Page list(String user,String order,int page,int size,com.neora.shared.admin.ReportDataScope dataScope) {
         int safePage=Math.max(0,page),safeSize=Math.clamp(size,1,50);
         String condition=user==null?" WHERE true":" WHERE user_id=?";
+        condition+=" AND "+dataScope.predicate("aftersale.requests.user_id");
         var args=new ArrayList<Object>();if(user!=null) args.add(user);
         if(order!=null) { condition+=" AND order_id=?"; args.add(order); }
         long count=jdbc.queryForObject("SELECT count(*) FROM aftersale.requests"+condition,Long.class,args.toArray());

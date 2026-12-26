@@ -45,4 +45,31 @@ class PostgresWorkspaceReportTest {
         assertThatThrownBy(()->api.report(actor,LocalDate.parse("2025-01-01"),LocalDate.parse("2026-12-01"))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->api.customers(actor,",")).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @SuppressWarnings("unchecked") @Test void explicitQaScopeFiltersReportsCodCrmSearchAndKeepsOrderHistory(){
+        String suffix=UUID.randomUUID().toString(),real="qa-looking-business-"+suffix,qa="fixture-"+suffix;
+        String realOrder="real-"+suffix,qaOrder="qa-"+suffix;
+        order(realOrder,real,"DELIVERED","2034-02-01T12:00:00Z",100);
+        order(qaOrder,qa,"DELIVERED","2034-02-01T13:00:00Z",900);
+        db.jdbc().update("INSERT INTO reporting.test_accounts(user_id,reason,classified_by) VALUES (?,'Disposable fixture','test')",qa);
+        for(String id:List.of(realOrder,qaOrder))db.jdbc().update("UPDATE payment.cod_collections SET status='COLLECTED',amount_collected=amount_due,collection_reference=?,collected_by='test',collected_at='2034-02-01T15:00:00Z' WHERE order_id=?",id,id);
+        var from=LocalDate.of(2034,2,1);var to=from.plusDays(1);
+        for(var scope:com.neora.shared.admin.ReportDataScope.values()){
+            var report=(Map<String,Object>)api.report(actor,from,to,scope);
+            var current=(Map<String,Object>)report.get("current");
+            long count=scope==com.neora.shared.admin.ReportDataScope.ALL?2:1;
+            int money=switch(scope){case BUSINESS->100;case QA->900;case ALL->1000;};
+            assertThat(current.get("orders")).isEqualTo(count);assertThat(((Number)current.get("collected")).intValue()).isEqualTo(money);
+            assertThat((List<?>)report.get("recentOrders")).hasSize((int)count);
+            assertThat(((List<Map<String,Object>>)report.get("daily")).getLast().get("orders")).isEqualTo(0L);
+            assertThat(orders.searchVisible(0,100,"",null,null,null,from,to,scope).summary().total()).isEqualTo(count);
+            var legacy=(Map<?,?>)new OrderReportsController(db.jdbc()).report(actor,from,to,scope);
+            assertThat(((List<Map<String,Object>>)legacy.get("cod")).getFirst().get("receipts")).isEqualTo(count);
+        }
+        var business=(List<Map<String,Object>>)api.customers(actor,qa,com.neora.shared.admin.ReportDataScope.BUSINESS);
+        var qaOnly=(List<Map<String,Object>>)api.customers(actor,qa,com.neora.shared.admin.ReportDataScope.QA);
+        assertThat(business.getFirst().get("order_count")).isEqualTo(0L);assertThat(qaOnly.getFirst().get("order_count")).isEqualTo(1L);
+        assertThat(orders.findById(qaOrder)).isPresent();
+        assertThat(db.jdbc().queryForObject("SELECT count(*) FROM ordering.order_events WHERE order_id=?",Long.class,qaOrder)).isPositive();
+    }
 }

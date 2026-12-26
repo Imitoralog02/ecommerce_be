@@ -11,6 +11,28 @@ class PostgresCatalogAdminTest {
     PostgresTestDatabase db;CatalogAdminRepository repo;CatalogImageService images;
     @BeforeAll void start(){db=new PostgresTestDatabase("catalog");db.context().register(CatalogAdminRepository.class,CatalogImageService.class,com.neora.catalog.product.ProductRepository.class);db.context().refresh();repo=db.context().getBean(CatalogAdminRepository.class);images=db.context().getBean(CatalogImageService.class);}
     @AfterAll void close(){if(db!=null)db.close();}
+    @Test void publicSettingsRoundTripAndRestorationKeepOnlyPublicFields(){
+        var before=repo.settings();
+        var updated=repo.settings(new CatalogAdminController.Settings("NÉORA","qa@example.test","0900000000",7),"settings-qa");
+        assertThat(updated).containsEntry("support_email","qa@example.test").containsEntry("low_stock_threshold",7);
+        assertThat(updated.keySet()).containsExactlyInAnyOrder("app_name","support_email","hotline","low_stock_threshold");
+        repo.settings(new CatalogAdminController.Settings((String)before.get("app_name"),(String)before.get("support_email"),(String)before.get("hotline"),((Number)before.get("low_stock_threshold")).intValue()),"settings-qa");
+        assertThat(repo.settings()).isEqualTo(before);
+        assertThat(db.jdbc().queryForObject("SELECT count(*) FROM admin.audit_events WHERE actor_id='settings-qa' AND action='SETTINGS_SAVE'",Long.class)).isEqualTo(2);
+    }
+    @Test void bannerScheduleAndDisableAreReflectedOnPublicReadsWithoutLosingHistory(){
+        var now=java.time.Instant.now();
+        var live=new CatalogAdminController.Banner("QA banner","Kiểm thử","Xem","QA",CatalogAdminController.Theme.NEUTRAL,null,CatalogAdminController.Target.HOME,null,9999,true,now.minusSeconds(60),now.plusSeconds(600));
+        String id=repo.saveBanner(null,live,"banner-qa").get("id").toString();
+        assertThat(repo.banners(true)).anyMatch(row->id.equals(row.get("id")));
+        var invalid=new CatalogAdminController.Banner("QA banner","","","",CatalogAdminController.Theme.NEUTRAL,null,CatalogAdminController.Target.HOME,null,9999,true,now,now.minusSeconds(1));
+        assertThatThrownBy(()->repo.saveBanner(id,invalid,"banner-qa")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(repo.banners(true)).anyMatch(row->id.equals(row.get("id")));
+        repo.deleteBanner(id,"banner-qa");
+        assertThat(repo.banners(true)).noneMatch(row->id.equals(row.get("id")));
+        assertThat(repo.banners(false)).anyMatch(row->id.equals(row.get("id"))&&Boolean.FALSE.equals(row.get("active")));
+        assertThat(db.jdbc().queryForObject("SELECT count(*) FROM admin.audit_events WHERE resource_id=?",Long.class,id)).isEqualTo(2);
+    }
     CatalogAdminController.Category category(String name,String parent){return new CatalogAdminController.Category(name,parent,"Mô tả",0,true);}
     @Test void categoriesRejectCyclesAndDeleteOnlyUnusedLeaves(){String a=repo.saveCategory(null,category("A",null),"admin").get("id").toString(),b=repo.saveCategory(null,category("B",a),"admin").get("id").toString();assertThatThrownBy(()->repo.saveCategory(a,category("A",b),"admin")).isInstanceOf(ConflictException.class);assertThatThrownBy(()->repo.deleteCategory(a,"admin")).isInstanceOf(ConflictException.class);repo.deleteCategory(b,"admin");repo.deleteCategory(a,"admin");}
     @Test void imageRetriesAreBoundToBytesAndHideRevokesPublicReads(){UUID key=UUID.randomUUID();var normalized=new PublicImageNormalizer.Image(new byte[]{1,2,3},1,1);String id=images.create("admin",key,normalized).get("id").toString();assertThat(images.create("admin",key,normalized).get("id")).isEqualTo(id);assertThatThrownBy(()->images.create("admin",key,new PublicImageNormalizer.Image(new byte[]{3},1,1))).isInstanceOf(ConflictException.class);images.archive(id,true,"admin");assertThatThrownBy(()->images.bytes(id)).isInstanceOf(NotFoundException.class);images.archive(id,false,"admin");assertThat(images.bytes(id)).containsExactly(1,2,3);}

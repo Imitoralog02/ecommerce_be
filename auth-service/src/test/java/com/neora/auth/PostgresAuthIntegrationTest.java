@@ -6,8 +6,10 @@ import com.neora.auth.account.RegisterRequest;
 import com.neora.auth.account.UserAccount;
 import com.neora.auth.account.UserAccountRepository;
 import com.neora.auth.account.AuthService;
+import com.neora.auth.account.AuthResponse;
 import com.neora.auth.recovery.PasswordResetService;
 import com.neora.auth.session.RefreshTokenService;
+import com.neora.auth.session.RefreshSessionRepository;
 import com.neora.shared.error.ConflictException;
 import com.neora.shared.testing.PostgresTestDatabase;
 import org.junit.jupiter.api.AfterAll;
@@ -24,6 +26,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -37,8 +40,9 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 /** Runs the full module-schema migrations in an isolated disposable database. */
-@SpringBootTest(properties = {
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties = {
         "management.health.mail.enabled=false",
+        "app.http.rate-limit.enabled=false",
         "app.jwt.secret=postgres-auth-integration-secret-at-least-32-characters",
         "app.auth.reset-secret=postgres-reset-integration-secret-at-least-32-characters"
 })
@@ -67,6 +71,8 @@ class PostgresAuthIntegrationTest {
     @Autowired PlatformTransactionManager transactions;
     @Autowired javax.sql.DataSource dataSource;
     @MockitoBean JavaMailSender mail;
+    @MockitoSpyBean RefreshSessionRepository refreshSessions;
+    @Autowired org.springframework.core.env.Environment environment;
 
     private UserAccount user;
 
@@ -151,19 +157,108 @@ class PostgresAuthIntegrationTest {
     }
 
     @Test
-    void passwordResetEnforcesCooldownAndSingleUseAndRevokesTokens() {
-        String oldRefresh = tokens.issue(user.id()).value();
+    void passwordResetEnforcesCooldownAndSingleUseAndRevokesTokens() throws Exception {
+        var previous = auth.login(new LoginRequest(user.email(), "OldPassword123"));
+        String oldRefresh = previous.refreshToken();
+        assertThat(profileStatus(previous.accessToken())).isEqualTo(200);
         String code = requestCode();
         resets.request(user.email());
         verify(mail, times(1)).send(any(SimpleMailMessage.class));
         resets.confirm(user.email(), code, "NewPassword123");
 
-        assertThat(auth.login(new LoginRequest(user.email(), "NewPassword123")).user().id()).isEqualTo(user.id());
+        var fresh = auth.login(new LoginRequest(user.email(), "NewPassword123"));
+        assertThat(fresh.user().id()).isEqualTo(user.id());
+        assertThat(profileStatus(previous.accessToken())).isEqualTo(401);
+        assertThat(profileStatus(fresh.accessToken())).isEqualTo(200);
+        assertThat(users.findById(user.id()).orElseThrow().securityVersion()).isEqualTo(user.securityVersion()+1);
         assertThatThrownBy(() -> auth.login(new LoginRequest(user.email(), "OldPassword123")))
                 .isInstanceOf(BadCredentialsException.class);
         assertThatThrownBy(() -> resets.confirm(user.email(), code, "AnotherPassword123"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> tokens.rotate(oldRefresh)).isInstanceOf(BadCredentialsException.class);
+    }
+
+    @Test
+    void sessionInsertFailureRollsBackRegistrationAndAllowsTheSameEmailToRetry() {
+        String email=UUID.randomUUID()+"@example.test";
+        var request=new RegisterRequest(email,"OldPassword123","Atomic account",null);
+        doThrow(new IllegalStateException("Simulated session write failure")).when(refreshSessions).insert(any());
+        try {
+            assertThatThrownBy(()->auth.register(request)).isInstanceOf(IllegalStateException.class);
+            assertThat(users.findByEmailIgnoreCase(email)).isEmpty();
+        } finally { reset(refreshSessions); }
+        var registered=auth.register(request);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM session.refresh_sessions WHERE user_id=?",Long.class,registered.user().id())).isEqualTo(1);
+        assertThat(auth.login(new LoginRequest(email,"OldPassword123")).user().id()).isEqualTo(registered.user().id());
+    }
+
+    @Test
+    void failedRefreshDoesNotConsumeTheOriginalSession() {
+        String original=auth.login(new LoginRequest(user.email(),"OldPassword123")).refreshToken();
+        doThrow(new IllegalStateException("Simulated rotation write failure")).when(refreshSessions).insert(any());
+        try { assertThatThrownBy(()->auth.refresh(original)).isInstanceOf(IllegalStateException.class); }
+        finally { reset(refreshSessions); }
+        assertThat(auth.refresh(original).user().id()).isEqualTo(user.id());
+    }
+
+    @Test
+    void failedResetRollsBackPasswordVersionAndChallenge() {
+        String code=requestCode();
+        doThrow(new IllegalStateException("Simulated revocation failure")).when(refreshSessions).revokeAll(eq(user.id()),any());
+        try { assertThatThrownBy(()->resets.confirm(user.email(),code,"NewPassword123")).isInstanceOf(IllegalStateException.class); }
+        finally { reset(refreshSessions); }
+        assertThat(users.findById(user.id()).orElseThrow().securityVersion()).isEqualTo(user.securityVersion());
+        assertThat(auth.login(new LoginRequest(user.email(),"OldPassword123")).user().id()).isEqualTo(user.id());
+        resets.confirm(user.email(),code,"NewPassword123");
+        assertThat(users.findById(user.id()).orElseThrow().securityVersion()).isEqualTo(user.securityVersion()+1);
+    }
+
+    @Test
+    void concurrentLoginRefreshAndResetCannotLeaveAnOldPasswordSessionActive() throws Exception {
+        var original=auth.login(new LoginRequest(user.email(),"OldPassword123"));
+        String code=requestCode();
+        var actions=new ArrayList<java.util.concurrent.Callable<AuthResponse>>();
+        for(int i=0;i<4;i++)actions.add(()->{try{return auth.login(new LoginRequest(user.email(),"OldPassword123"));}catch(BadCredentialsException rejected){return null;}});
+        actions.add(()->{try{return auth.refresh(original.refreshToken());}catch(BadCredentialsException rejected){return null;}});
+        actions.add(()->{resets.confirm(user.email(),code,"NewPassword123");return null;});
+        var sessions=PostgresTestDatabase.concurrently(actions);
+        sessions.add(original);
+        for(var session:sessions)if(session!=null){
+            assertThat(profileStatus(session.accessToken())).isEqualTo(401);
+            assertThatThrownBy(()->auth.refresh(session.refreshToken())).isInstanceOf(BadCredentialsException.class);
+        }
+        assertThat(profileStatus(auth.login(new LoginRequest(user.email(),"NewPassword123")).accessToken())).isEqualTo(200);
+    }
+
+    private int profileStatus(String token) throws Exception {
+        return java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(
+                java.net.URI.create("http://127.0.0.1:"+environment.getProperty("local.server.port")+"/api/v1/me"))
+                .header("Authorization","Bearer "+token).GET().build(),java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
+    }
+
+    @Test
+    void logoutHttpRevokesRotatedRefreshWithoutRevokingOtherDeviceSessions() throws Exception {
+        var tab = auth.login(new LoginRequest(user.email(), "OldPassword123"));
+        var otherDevice = auth.login(new LoginRequest(user.email(), "OldPassword123"));
+        var rotated = auth.refresh(tab.refreshToken());
+        long version = users.findById(user.id()).orElseThrow().securityVersion();
+
+        assertThat(authPostStatus("/auth/logout", rotated.refreshToken())).isEqualTo(204);
+        assertThat(authPostStatus("/auth/logout", rotated.refreshToken())).isEqualTo(204);
+        assertThat(authPostStatus("/auth/refresh", rotated.refreshToken())).isEqualTo(401);
+        assertThat(authPostStatus("/auth/refresh", tab.refreshToken())).isEqualTo(401);
+        assertThat(auth.refresh(otherDevice.refreshToken()).user().id()).isEqualTo(user.id());
+        assertThat(users.findById(user.id()).orElseThrow().securityVersion()).isEqualTo(version);
+        // Existing logout contract revokes refresh only; access JWT keeps its bounded TTL.
+        assertThat(profileStatus(rotated.accessToken())).isEqualTo(200);
+    }
+
+    private int authPostStatus(String path, String refreshToken) throws Exception {
+        return java.net.http.HttpClient.newHttpClient().send(java.net.http.HttpRequest.newBuilder(
+                java.net.URI.create("http://127.0.0.1:"+environment.getProperty("local.server.port")+"/api/v1"+path))
+                .header("Content-Type", "application/json")
+                .POST(java.net.http.HttpRequest.BodyPublishers.ofString("{\"refreshToken\":\""+refreshToken+"\"}"))
+                .build(), java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 
     @Test

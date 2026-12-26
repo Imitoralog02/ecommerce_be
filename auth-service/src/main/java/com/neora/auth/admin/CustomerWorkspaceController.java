@@ -20,13 +20,19 @@ public class CustomerWorkspaceController {
     public enum Tier { NEW,SILVER,GOLD,VIP }
     public record MembershipEdit(@Min(0) @Max(1000000) int delta,Tier tier,@NotBlank @Size(min=3,max=500) String reason) {}
 
+    public Object directory(AuthenticatedUser user,int page,int size,String keyword,Group group) {
+        return directory(user,page,size,keyword,group,ReportDataScope.BUSINESS);
+    }
+
     @GetMapping("/api/v1/admin/customers/directory")
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public Object directory(@AuthenticationPrincipal AuthenticatedUser user,@RequestParam(defaultValue="0") int page,
-            @RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="") String keyword,@RequestParam(defaultValue="ALL") Group group) {
+            @RequestParam(defaultValue="20") int size,@RequestParam(defaultValue="") String keyword,@RequestParam(defaultValue="ALL") Group group,
+            @RequestParam(defaultValue="BUSINESS") ReportDataScope dataScope) {
         AdminOperations.require(user);
         int current=Math.max(0,page),limit=Math.clamp(size,1,100);
         String from=" FROM account.users u LEFT JOIN admin.customer_notes n ON n.user_id=u.id LEFT JOIN admin.customer_memberships m ON m.user_id=u.id WHERE u.role='CUSTOMER'";
+        from+=" AND "+dataScope.predicate("u.id");
         var args=new ArrayList<Object>();
         String pattern=AdminSearch.pattern(keyword);
         if(!keyword.isBlank()){from+=" AND "+AdminSearch.contains("concat_ws(' ',u.id,u.email,u.full_name,u.phone)");args.add(pattern);}
@@ -35,7 +41,7 @@ public class CustomerWorkspaceController {
         long count=jdbc.queryForObject("SELECT count(*)"+from,Long.class,args.toArray());
         args.add(limit);args.add((long)current*limit);
         var rows=jdbc.queryForList("SELECT u.id,u.email,u.full_name,u.phone,u.enabled,u.created_at,COALESCE(n.note,'') AS note,COALESCE(m.tier,'NEW') AS tier,COALESCE(m.points,0) AS points"+from+" ORDER BY u.created_at DESC,u.id LIMIT ? OFFSET ?",args.toArray());
-        return Map.of("customers",AdminOperations.page(rows,current,limit,count),"summary",summary,"searchScope","ALL");
+        return Map.of("customers",AdminOperations.page(rows,current,limit,count),"summary",summary,"searchScope","ALL","dataScope",dataScope.name());
     }
     @GetMapping("/api/v1/admin/customers/{id}/membership")
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)

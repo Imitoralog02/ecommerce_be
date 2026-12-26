@@ -16,7 +16,7 @@ import java.net.http.*;
 import java.util.*;
 import static org.assertj.core.api.Assertions.*;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"management.health.mail.enabled=false","app.jwt.secret=admin-access-test-secret-of-more-than-32-characters","app.auth.reset-secret=admin-reset-test-secret-of-more-than-32-characters"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"app.http.rate-limit.enabled=false","management.health.mail.enabled=false","app.jwt.secret=admin-access-test-secret-of-more-than-32-characters","app.auth.reset-secret=admin-reset-test-secret-of-more-than-32-characters"})
 @EnabledIfEnvironmentVariable(named="AUTH_TEST_DB_URL",matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PostgresAdminAccessTest {
@@ -28,6 +28,34 @@ class PostgresAdminAccessTest {
     AuthenticatedUser principal(String id){var row=jdbc.queryForMap("SELECT * FROM account.users WHERE id=?",id);return new AuthenticatedUser(id,(String)row.get("email"),(String)row.get("role"),((Number)row.get("security_version")).longValue());}
     String token(String id){return auth.login(new LoginRequest(principal(id).email(),"Testing123!")).accessToken();}
     HttpResponse<String> get(String path,String token)throws Exception{return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:"+environment.getProperty("local.server.port")+path)).header("Authorization","Bearer "+token).GET().build(),HttpResponse.BodyHandlers.ofString());}
+    HttpResponse<String> write(String method,String path,String token,String body)throws Exception{
+        return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://localhost:"+environment.getProperty("local.server.port")+path))
+                .header("Authorization","Bearer "+token).header("Content-Type","application/json")
+                .method(method,HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
+    }
+    @Test void staffLifecycleThroughHttpRevokesEveryPreviousSessionAndPreservesTheAccount()throws Exception{
+        String owner=account("ADMIN","OWNER"),target=account("CUSTOMER","OWNER"),ownerToken=token(owner),customerToken=token(target);
+        String path="/api/v1/admin/staff/"+target;
+        assertThat(write("POST","/api/v1/admin/staff",ownerToken,"{\"email\":\""+principal(target).email()+"\",\"scope\":\"SUPPORT\"}").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/me",customerToken).statusCode()).isEqualTo(401);
+        String supportToken=token(target);
+        assertThat(get("/api/v1/admin/access",supportToken).body()).contains("SUPPORT");
+        assertThat(write("PUT",path,supportToken,"{\"scope\":\"OWNER\",\"enabled\":true}").statusCode()).isEqualTo(403);
+        assertThat(write("PUT",path,ownerToken,"{\"scope\":\"CATALOG\",\"enabled\":true}").statusCode()).isEqualTo(200);
+        assertThat(get("/api/v1/admin/access",supportToken).statusCode()).isEqualTo(401);
+        String catalogToken=token(target);
+        assertThat(get("/api/v1/admin/access",catalogToken).body()).contains("CATALOG");
+        assertThat(get("/api/v1/admin/customers",catalogToken).statusCode()).isEqualTo(403);
+        assertThat(write("DELETE",path,ownerToken,"").statusCode()).isEqualTo(204);
+        assertThat(get("/api/v1/admin/access",catalogToken).statusCode()).isEqualTo(401);
+        String reverted=token(target);
+        assertThat(get("/api/v1/admin/access",reverted).statusCode()).isEqualTo(403);
+        assertThat(get("/api/v1/me",reverted).statusCode()).isEqualTo(200);
+        assertThat(principal(target).role()).isEqualTo("CUSTOMER");
+        assertThat(jdbc.queryForList("SELECT action FROM admin.audit_events WHERE resource_id=? ORDER BY created_at,id",String.class,target))
+                .containsExactlyInAnyOrder("STAFF_GRANT_SUPPORT","STAFF_UPDATE_CATALOG","STAFF_REVOKE");
+        assertThat(get("/api/v1/admin/access",ownerToken).statusCode()).isEqualTo(200);
+    }
     @Test void actualHttpPolicyEnforcesStaffScopeAndCustomerRole()throws Exception{
         String id=account("ADMIN","CATALOG"),token=token(id);
         assertThat(get("/api/v1/admin/access",token).statusCode()).isEqualTo(200);

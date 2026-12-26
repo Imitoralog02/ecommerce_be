@@ -74,6 +74,9 @@ try {
     $env:PROMOTION_DEMO_SEED = 'true'
     $env:NOTIFICATION_DB_URL = "jdbc:postgresql://127.0.0.1:5433/${prefix}_notification"
     $env:NOTIFICATION_DB_USERNAME = 'ecommerce'
+    # These services own disposable fixture databases; HTTP limiter acceptance
+    # has a separate Redis-backed suite. Strict production profiles reject false.
+    $env:AUTH_RATE_LIMIT_ENABLED = 'false'
     $env:REDIS_HOST = '127.0.0.1'
     $env:REDIS_PORT = '6379'
     $env:KAFKA_BOOTSTRAP_SERVERS = '127.0.0.1:9092'
