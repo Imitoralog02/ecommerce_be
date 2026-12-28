@@ -273,7 +273,11 @@ Backup cập nhật năm file `ecommerce_<service>.sql` trong thư mục đích 
 khôi phục thử và đối chiếu cấu trúc/mọi dòng. Muốn giữ thêm một mốc sao lưu, chọn
 thư mục đích riêng. SQL có bảng/cột trước hàm trigger và giữ lịch sử Flyway.
 
-Khi cần kiểm thử, giữ hạ tầng Docker đang `healthy` rồi chạy:
+CI có runner riêng tạo PostgreSQL/Redis độc lập, không dùng hạ tầng hoặc dữ liệu
+dev: `node scripts/ci/backend.mjs`. Xem [pipeline backend/admin](docs/ci.md).
+Các runner thủ công bên dưới vẫn giữ hợp đồng trước đây; giữ hạ tầng Docker
+Compose đang `healthy` trước khi chạy:
+
 
 ```powershell
 # Unit + PostgreSQL integration + Flyway, đồng thời build JAR.

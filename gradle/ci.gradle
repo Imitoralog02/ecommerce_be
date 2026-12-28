@@ -1,0 +1,49 @@
+// Opt-in CI contract. Ordinary bootRun/build outputs and dev dotenv are untouched.
+def runId = System.getenv('NEORA_CI_RUN')
+def url = System.getenv('AUTH_TEST_DB_URL')
+if (!(runId ==~ /[a-f0-9]{32}/) || url != System.getenv('BUSINESS_TEST_DB_URL') ||
+        !(url ==~ /jdbc:postgresql:\/\/127\.0\.0\.1:[0-9]+\/neora_ci_control/) ||
+        System.getenv('AUTH_TEST_DB_USERNAME') != 'neora_ci_test' ||
+        System.getenv('BUSINESS_TEST_DB_USERNAME') != 'neora_ci_test' ||
+        !System.getenv('AUTH_TEST_DB_PASSWORD') ||
+        System.getenv('AUTH_TEST_DB_PASSWORD') != System.getenv('BUSINESS_TEST_DB_PASSWORD') ||
+        !(System.getenv('GUARD_REDIS_TEST_PORT') ==~ /[0-9]+/) ||
+        System.getenv('GUARD_REDIS_TEST_PORT') == '6379') {
+    throw new GradleException('Use node scripts/ci/backend.mjs; CI requires its isolated PostgreSQL/Redis and run identity')
+}
+
+allprojects {
+    layout.buildDirectory = rootProject.layout.projectDirectory.dir('.ci-build/' + project.name)
+}
+
+subprojects {
+    plugins.withId('java') {
+        apply plugin: 'checkstyle'
+        checkstyle {
+            toolVersion = '10.26.1'
+            configFile = rootProject.file('config/checkstyle/checkstyle.xml')
+            ignoreFailures = false
+            maxWarnings = 0
+        }
+        tasks.withType(Checkstyle).configureEach {
+            reports { xml.required = true; html.required = true }
+        }
+        tasks.withType(Test).configureEach {
+            environment 'NEORA_CI', 'true'
+            // New containers/data must always execute tests, never reuse cached reports.
+            outputs.upToDateWhen { false }
+            outputs.cacheIf { false }
+            maxParallelForks = 1
+            afterTest { descriptor, result ->
+                if (result.resultType == org.gradle.api.tasks.testing.TestResult.ResultType.SKIPPED) {
+                    throw new GradleException('CI test was skipped: ' + descriptor.className + '.' + descriptor.name)
+                }
+            }
+            afterSuite { descriptor, result ->
+                if (!descriptor.parent && result.testCount == 0) {
+                    throw new GradleException('CI test suite executed zero tests: ' + project.path)
+                }
+            }
+        }
+    }
+}

@@ -42,8 +42,16 @@ public final class PostgresTestDatabase implements AutoCloseable {
 
     private PostgresTestDatabase(String component, String url, String username, String password,String targetVersion) {
         if (!component.matches("[a-z]{1,15}")) throw new IllegalArgumentException("Invalid test component");
+        if ("true".equals(System.getenv("NEORA_CI"))) requireCiTarget(url, username);
         database = "ecommerce_test_" + component + "_" + UUID.randomUUID().toString().replace("-", "");
         admin = new JdbcTemplate(new DriverManagerDataSource(url, username, password));
+        if ("true".equals(System.getenv("NEORA_CI"))) {
+            String owner = admin.queryForObject("SELECT run_id FROM public.neora_ci_owner", String.class);
+            Boolean isolatedRole = admin.queryForObject("SELECT NOT rolsuper AND rolcreatedb FROM pg_roles WHERE rolname=current_user", Boolean.class);
+            if (!System.getenv("NEORA_CI_RUN").equals(owner) || !Boolean.TRUE.equals(isolatedRole)) {
+                throw new IllegalStateException("CI database identity/limited role does not match this run");
+            }
+        }
         admin.execute("CREATE DATABASE " + database + " TEMPLATE template0");
         oid = admin.queryForObject("SELECT oid FROM pg_database WHERE datname=?", Long.class, database);
         URI source = URI.create(url.substring("jdbc:".length()));
@@ -66,6 +74,18 @@ public final class PostgresTestDatabase implements AutoCloseable {
     public AnnotationConfigApplicationContext context() { return context; }
     public JdbcTemplate jdbc() { return new JdbcTemplate(dataSource); }
     public String url() { return dataSource.getUrl(); }
+
+    /** Reject a live DB URL before opening any connection in CI. */
+    public static void requireCiTarget(String url, String username) {
+        if (url == null || !url.startsWith("jdbc:postgresql://")) throw new IllegalArgumentException("CI JDBC URL required");
+        URI source = URI.create(url.substring("jdbc:".length()));
+        if (!"127.0.0.1".equals(source.getHost()) || source.getPort() < 1024 ||
+                source.getPort() == 5432 || source.getPort() == 5433 ||
+                !"/neora_ci_control".equals(source.getPath()) || source.getUserInfo() != null ||
+                source.getQuery() != null || source.getFragment() != null || !"neora_ci_test".equals(username)) {
+            throw new IllegalArgumentException("CI only accepts its loopback ephemeral database and limited role");
+        }
+    }
 
     public static <T> List<T> concurrently(List<Callable<T>> actions) throws Exception {
         var start = new CountDownLatch(1);

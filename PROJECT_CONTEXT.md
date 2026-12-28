@@ -2,6 +2,82 @@
 
 Repository: D:\app\srcvscode\ecommerce_be
 
+## Current task: commit/push CI and verify GitHub Actions
+
+User now explicitly authorizes CI commits/push to both backend/admin origins and
+fixing failing Actions until verified. No agents, deployment or runtime restart.
+Both local main branches match fetched origin/main at start. Backend has unrelated
+uncommitted backup work: only CI paths and CI hunks of README/roadmap/context are
+to be staged. Preserve backup files/hunks in working tree. Admin dirty paths all
+belong to CI. Previous local307 Java/138 admin and workflow lint already passed;
+need actual hosted runs. GitHub repos public, API read available; no gh installed.
+Use standard Git credentials without printing/storing tokens. Evidence ignored
+.local-runtime/ci-publish. Do not claim hosted success until exact pushed SHA/run
+is verified. Saved prior 'no push' descriptions are historical, superseded here.
+## Latest task: backend/admin CI completed and locally verified
+
+User authorized automatic test/lint/build with dedicated DBs, preserving data/
+sessions. No agents/push/deploy/PR, real login or service restart. Kept previous
+dirty backup work. clean-code-context absent at backend/admin/home, direct user
+continuity followed. Separate GitHub origins ecommerce_be/ecommerce_admin: each
+now has .github/workflows/ci.yml, push/PR/manual, read-only contents, no checkout
+credential persistence, concurrency cancel, SHA-pinned official actions and7-day
+reports/artifacts. Workflows must be committed/pushed to activate on GitHub;
+no hosted run observed and no branch/security settings modified.
+
+Backend scripts/ci/{backend,core,core.test}.mjs +gradle/ci.gradle +Checkstyle
+config. Opt-in -Pci skips reading .env, relocates all outputs/cache to .ci-build;
+ordinary bootRun/build contract unchanged. Harness owns fresh PG17/Redis7.4 with
+tmpfs, random loopback ports, new random password, neora_ci_control marker and
+neora_ci_test NOSUPERUSER/CREATEDB role. Test fixture validates URL/role/marker
+before CREATE;3 new ordinary Auth target-guard unit tests. No real API/mail/Kafka
+fallback: all Spring datasource/Redis defaults point to CI, mail/Kafka/internal
+URLs use closed loopback port. CI environment strips inherited service secrets/
+profiles/JVM options. Control DB must contain only marker afterward. Each test
+suite owns UUID DB, cleanup checks OID; entire CI containers removed by exact
+ID/name/run+repository labels, rm-v, no Docker prune. Stale-run cleanup checks
+lock PID and owner; no broad kill/stop Gradle daemon. CI cannot be enabled without
+its test infrastructure; missing-env negative check passes. Per-test skip/zero
+and missing conditional JUnit reports fail; test cache/up-to-date disabled.
+
+Observed final end-to-end backend:307 Java tests/67 suites,0skip/fail, Checkstyle
+main/test/testFixtures clean and7 bootJARs, control schema1 table, no test DB leak.
+10 Node CI/dev-manager helper tests pass. Three full local runs occurred: initial
+verification, TCP-readiness fix, then fail-closed default connection hardening;
+final run2m16s successful. Live bootRun build/classes/resources/libs have no mtime
+after baseline; no active class/JAR overwritten. Windows batch launch uses
+verbatim cmd quoting; Linux branch uses bash Gradle wrapper (not executed locally).
+
+Admin CI-only configs/tools/report guard, tsconfig.ci.json, workflow, docs and
+ignore/context changed via exact-file SHA guards. package.json/lock, Vite dev
+config and session/runtime source unchanged. Filtered disposable copy (no dotenv/
+.git/runtime) ran npm ci218 packages,3 Node report-guard tests,138 Vitest tests/17
+files,0skip/fail, ESLint/TS and staging+production builds all pass. Report guard
+rejects zero/skip/todo/fail/missing assertions; allowOnly/passWithNoTests false.
+CI Vite envDir=false/fixed /api/v1, existing fetch mocks/jsdom storage. Real
+admin node_modules never reinstalled; no browser actions or storage access.
+Port5173 was not listening at final read; no initial listener snapshot existed,
+so do not claim admin server availability or that it was running. Did not start
+it as this task is CI, not runtime repair. Backend7 stayed UP with same PIDs.
+
+Both workflows pass official actionlint1.7.12 with checksum-verified binary.
+Observed warnings only: existing Gradle deprecation and admin main chunk505.53kB;
+did not suppress or refactor app for them. Canonical backend docs/ci.md and admin
+docs/ci.md; READMEs and R05 roadmap updated. Backend no application Java API change,
+only test fixture/guard tests and opt-in build machinery. No Android operation.
+
+Final preservation2026-12-28T08:14:36Z:68 tables stable, all existing account/
+password/role/security versions/carts,5DB OIDs and .env unchanged. All usable
+sessions preserved;1 natural refresh (old digest reconstructs by consumed_at=null,
+not revoked, exactly1 active successor),0 old session deletions. Never read OWNER
+tokens, modify permissions, restore main DB, send mail or use real checkout.
+All CI containers/test DBs removed; disposable npm checkout and downloaded tool/
+staged-edit/private baseline files cleaned after verification. Normal generated
+.ci-build JAR/reports retained (ignored); compact evidence under ignored
+.local-runtime/ci-acceptance. Older backup/runtime evidence untouched. No CI code
+blocker. Remaining: first GitHub-hosted run after push, optional owner required
+checks, real Kafka/API/native/physical-device CI and staging/deployment per roadmap.
+
 ## Latest task: seven-service dev manager completed and applied
 
 User authorized start/stop/status/restart/rollback/logging/automatic recovery

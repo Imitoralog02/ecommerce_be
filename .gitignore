@@ -51,3 +51,4 @@ out/
 
 /.PROJECT_CONTEXT/
 /.admin-acceptance.local/
+/.ci-build/

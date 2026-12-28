@@ -6,7 +6,8 @@ plugins {
 // Apply local development settings to Spring Boot processes started by Gradle.
 def localEnv = [:]
 def envFile = file('.env')
-if (envFile.isFile()) {
+def ciBuild = providers.gradleProperty('ci').orElse('false').get() == 'true'
+if (!ciBuild && envFile.isFile()) {
 	envFile.eachLine('UTF-8') { line ->
 		def entry = line.trim()
 		if (entry && !entry.startsWith('#')) {
@@ -19,6 +20,10 @@ if (envFile.isFile()) {
 			}
 		}
 	}
+}
+
+if (ciBuild) {
+	apply from: 'gradle/ci.gradle'
 }
 
 allprojects {
