@@ -2,18 +2,32 @@
 
 Repository: D:\app\srcvscode\ecommerce_be
 
-## Current task: commit/push CI and verify GitHub Actions
+## Latest task: CI committed/pushed and hosted Actions verified
 
-User now explicitly authorizes CI commits/push to both backend/admin origins and
-fixing failing Actions until verified. No agents, deployment or runtime restart.
-Both local main branches match fetched origin/main at start. Backend has unrelated
-uncommitted backup work: only CI paths and CI hunks of README/roadmap/context are
-to be staged. Preserve backup files/hunks in working tree. Admin dirty paths all
-belong to CI. Previous local307 Java/138 admin and workflow lint already passed;
-need actual hosted runs. GitHub repos public, API read available; no gh installed.
-Use standard Git credentials without printing/storing tokens. Evidence ignored
-.local-runtime/ci-publish. Do not claim hosted success until exact pushed SHA/run
-is verified. Saved prior 'no push' descriptions are historical, superseded here.
+User explicitly authorized CI commits/push to backend/admin main and fixing
+workflow failures. No agents/deploy/runtime restart. Both branches matched
+origin/main before commits. Backend only CI files/hunks staged; previous backup
+files and R04/README/context backup hunks remain uncommitted and preserved.
+Initial functional commits: backend674d00d9103a7646bbac343b508d84c0daf7f5da,
+admin5c50ac84966b66d656848b5a9f1d749713495bae, both pushed successfully.
+Hosted Backend CI run52295758870 and Admin CI run52295759543 both completed
+success. Actual Ubuntu logs:307 Java tests/67 suites/0skip/fail/7bootJAR,
+admin138 tests/17 files/0skip/fail/staging+production builds. Setup, cleanup and
+artifact upload steps passed. No functional correction was needed after push.
+Run URLs: https://github.com/Imitoralog02/ecommerce_be/actions/runs/52295758870
+and https://github.com/Imitoralog02/ecommerce_admin/actions/runs/52295759543.
+Public API job lists briefly returned stale in-progress data; authenticated
+cache-bypassed reads and downloaded job logs confirmed completed success.
+Reused standard Git credential only in process memory for authorized GitHub API
+reads, never logged/stored the token. No gh install or account/security change.
+Documentation follow-up records these first hosted results; check exact final
+push SHA/run in ignored .local-runtime/ci-publish/runs-final.json. No local
+business tests, DB/container changes, API login, browser/storage action or
+service restart in this publication turn. Main data/current sessions untouched.
+Canonical guides now include actual hosted evidence; optional branch required
+checks and staging/E2E remain separate. GitHub runs/artifacts, local compact
+receipt and final response are current evidence; older no-push notes below are
+historical and superseded by this explicit authorization/observed result.
 ## Latest task: backend/admin CI completed and locally verified
 
 User authorized automatic test/lint/build with dedicated DBs, preserving data/

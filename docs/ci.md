@@ -80,7 +80,7 @@ Nghiệm thu local:10 Node helper tests backend,307 Java tests/67 suites không 
 fail, Checkstyle sạch và7 JAR; admin npm ci cài218 package theo lock,138 Vitest
 tests/17 files,3 Node report-guard tests, ESLint/TS và2 build đạt. Hai workflow
 qua actionlint1.7.12 (binary chính thức đã kiểm tra SHA256). Thiếu hạ tầng CI bị
-từ chối trước test. Kết quả này không phải một run GitHub-hosted đã được quan sát.
+từ chối trước test. Kết quả hosted đầu tiên đã được xác nhận thành công trên Ubuntu (xem bên dưới).
 
 Các output build còn cảnh báo đã có về Gradle deprecation và chunk admin hơn
 500kB; không đổi cấu trúc ứng dụng để che cảnh báo. Test report/summary local nằm
@@ -91,3 +91,17 @@ Nếu cần chặn merge khi CI lỗi, owner repo có thể đặt các job làm
 trong ruleset/branch protection sau run đầu. Workflow tự chạy kiểm tra; không tự
 thay cài đặt quyền GitHub. Staging HTTPS/device smoke và deploy vẫn là công việc
 riêng theo roadmap.
+
+## GitHub Actions đã nghiệm thu
+
+Đã commit/push CI lên main của cả hai repo. Lượt hosted đầu tiên đều success:
+
+| Repository | Commit CI | Run | Kết quả |
+| --- | --- | --- | --- |
+| Backend | `674d00d` | [Backend CI](https://github.com/Imitoralog02/ecommerce_be/actions/runs/52295758870) |307 tests/67 suites,0skip/fail, Checkstyle,7 JAR, cleanup và upload đạt |
+| Admin | `5c50ac8` | [Admin CI](https://github.com/Imitoralog02/ecommerce_admin/actions/runs/52295759543) |138 tests/17 files, ESLint/TS, staging+production và upload đạt |
+
+Đã kiểm tra job logs thật, không chỉ trạng thái local. Không phát hiện lỗi cần
+sửa sau push. Các run mới của commit tiếp theo tự xuất hiện trong tab Actions;
+link trên ghi nhận lượt nghiệm thu đầu tiên, không thay cho trạng thái branch
+hiện tại. Công việc commit/push không chạy lại hoặc cập nhật service dev.
