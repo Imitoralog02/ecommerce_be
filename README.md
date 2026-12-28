@@ -270,14 +270,24 @@ Xem bảng/số dòng, kiểm tra liên kết và xuất bản sao SQL đầy đ
 ```
 
 Backup cập nhật năm file `ecommerce_<service>.sql` trong thư mục đích sau khi
-khôi phục thử và đối chiếu cấu trúc/mọi dòng. Muốn giữ thêm một mốc sao lưu, chọn
-thư mục đích riêng. SQL có bảng/cột trước hàm trigger và giữ lịch sử Flyway.
+khôi phục thử và đối chiếu cấu trúc/mọi dòng. SQL giữ lịch sử Flyway và thứ tự
+phụ thuộc của trigger. Để chạy theo lịch và giữ nhiều phiên bản, dùng
+[backup tự động](docs/automatic-backup.md):
+
+```powershell
+.\scripts\backup.ps1 -Action Initialize
+.\scripts\backup.ps1 -Action Run
+.\scripts\backup.ps1 -Action InstallSchedule
+.\scripts\backup.ps1 -Action Status
+```
+
+Lịch mặc định02:00,14 bản thành công, có retry/alert và kiểm tra khôi phục vào
+DB/Redis tạm. Hướng dẫn backup thủ công bên trên vẫn dùng để xuất5 SQL đọc được.
 
 CI có runner riêng tạo PostgreSQL/Redis độc lập, không dùng hạ tầng hoặc dữ liệu
 dev: `node scripts/ci/backend.mjs`. Xem [pipeline backend/admin](docs/ci.md).
 Các runner thủ công bên dưới vẫn giữ hợp đồng trước đây; giữ hạ tầng Docker
 Compose đang `healthy` trước khi chạy:
-
 
 ```powershell
 # Unit + PostgreSQL integration + Flyway, đồng thời build JAR.

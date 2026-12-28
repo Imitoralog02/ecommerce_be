@@ -92,6 +92,77 @@ staged-edit/private baseline files cleaned after verification. Normal generated
 blocker. Remaining: first GitHub-hosted run after push, optional owner required
 checks, real Kafka/API/native/physical-device CI and staging/deployment per roadmap.
 
+## Latest task: automatic backup completed, scheduled and fixtures cleaned
+
+User authorized daily backup/version retention/error reporting/temporary restore
+drills while preserving data/sessions, then cleanup test resources. No agents,
+commit/PR, source restore, Redis flush/restore, JVM restart or API login. Git was
+clean at start (prior work externally committed). clean-code-context remains
+absent; supplied continuity workflow followed. Changed scripts/database.ps1,
+new scripts/backup.ps1 and backup/{Backup.Core,Backup.Runtime,Postgres}.psm1,
+test-backup.ps1. Existing SQL dump helpers extracted without changing TOC rules;
+single-connection fingerprints now include every table and sequence last_value/
+is_called, excluding physical log_cnt. database-manifest.json records verified
+schema/state/hash. Manual export API preserved, optional CleanupFailure/FailureLog.
+
+Canonical docs/automatic-backup.md, database.md, README and R04 roadmap updated.
+Real root .local-db-backups/automatic (ignored): owner/config/status/alert/logs,
+immutable timestamped versions, SHA256+size validation, exclusive file lock and
+atomic publish only after5 PostgreSQL restore checks + Redis RDB check/load.
+Media BYTEA included. Retention14 verified versions, min2, no failed-run pruning
+or last-good loss.60 run logs/events1MB+4 archives. Same Docker executable/context
+pinned, no secret copy; .env hash unchanged. Root paths/markers/junctions guarded.
+Restore DB UUID/OID/comment guard; Redis container ID+owner/run labels, no host
+port/network, read-only rootfs+RDB, /data tmpfs; rm -v prevents anonymous leaks.
+RDB bytes streamed through .NET Process stdout (docker cp unreliable on tmpfs).
+Source temporary dumps removed in finally. Cleanup refuses foreign resources.
+Interrupted operations may need Cleanup; hard-kill before ledger write remains
+manual-review case. Snapshot is per DB/Redis, not global transaction/PITR/offsite.
+
+Installed actual task NEORA-Backup-1d17a1f2e486 for ADMIN-PC\Admin, Limited,
+Interactive,02:00 local+logon5min catch-up, StartWhenAvailable/IgnoreNew,
+3 retry15min,2h limit. Docker Desktop/user must be running. IfDue skips already
+covered daily interval. Actual task run and repeated due-skip both exit0/Ready;
+next at2026-12-29T02:00+07. Two real verified sets retained:
+b20261228073603957-7f1260d6 and b20261228073738519-187d0187; first re-restored
+independently successfully. Source environment/secrets untouched.
+Error reporting: persistent alert.json + status.lastAttempt/lastSuccess split,
+private logs and nonzero scheduled exit. Verify success cannot hide Run failure;
+successful Run resolves it. Current user cannot write Windows PowerShell Event
+Log (benign info probe failed), so do not claim that channel works here. Runtime
+records notification-warning/falls back to files; no recipient/email/webhook set.
+
+Twelve isolated scenarios pass: path/nonowner/junction, lock, retention guards,
+two versions of5 fixture DBs+Redis, older restore/schema/sequence/trigger/Unicode/
+BYTEA, hash tamper, SQL restore transaction failure+cleanup, backup failure alerts/
+last-good pointer, verification not masking Run failure, pruning/recovery and real
+Windows task registration/removal. Final tiny Redis tmpfs/rm-v improvement verified
+by both real Run/Verify with no new anonymous volumes. No Java/Flutter tests
+rerun because application source unchanged. Actual fresh source listener PIDs
+were39208/7132/34696/29344/30692/37196/33092 at acceptance; previous manager state
+already identity-lost before this task. Do not use old manager PIDs/adopt/restart
+without fresh checks; none were changed here. All7 actual endpoints remain UP.
+
+Final preservation2026-12-28T07:42:02Z:68 tables stable, users/password/roles,
+carts,5DB OIDs and .env unchanged, all7 listener PIDs unchanged. One CUSTOMER
+refresh naturally rotated during tests: old row differs only consumed_at,
+not revoked, exactly1 active successor; no old session deleted. App UID10213/
+APK/install version/count8 files unchanged; aggregate data digest did change.
+Only FlutterSecureStorage.xml mtime advanced (07:33:31Z), matching server normal
+refresh07:33:32Z within1s; all other files predate baseline. This is expected
+token refresh, not byte-identical local storage. Never restore old app/token
+over current state or claim all persistent bytes unchanged.
+
+Cleanup complete: all fixture/temp restore DBs, Redis test/verify containers,
+temporary tasks, source /tmp dumps, fixture roots/private baseline/debug files
+removed.10 anonymous empty0B volumes created in test time window confirmed empty,
+dangling and anonymous then deleted by exact name. Preexisting Dec22 volume and
+all in-use volumes untouched; no Docker prune. Only compact non-PII combined
+evidence .local-runtime/backup-acceptance/acceptance.json retained; real backup
+sets and permanent regression scripts deliberately kept. Previous runtime task
+evidence/active release files untouched. Remaining: off-machine storage, real
+notification destination, production ops/PITR and CI; no dev backup blocker.
+
 ## Latest task: seven-service dev manager completed and applied
 
 User authorized start/stop/status/restart/rollback/logging/automatic recovery

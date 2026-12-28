@@ -390,6 +390,10 @@ thêm bản ghi qua API thật, gồm xử lý tồn kho và thông báo Kafka.
 
 ## Backup và restore
 
+Để có lịch chạy, nhiều phiên bản, Redis và cảnh báo, dùng
+[backup tự động](automatic-backup.md). Các lệnh bên dưới là công cụ xuất/restore
+SQL thủ công; mỗi bản SQL có thêm `database-manifest.json` dùng để kiểm chứng.
+
 ```powershell
 .\scripts\database.ps1 -Action Backup -Directory D:\PostgreSQL
 
