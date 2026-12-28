@@ -2,6 +2,46 @@
 
 Repository: D:\app\srcvscode\ecommerce_be
 
+## Latest task: publish the remaining backup verification handoff
+
+User authorized reviewing remaining backend changes, committing/pushing the
+appropriate files and checking GitHub Actions. Only PROJECT_CONTEXT.md remained
+modified; backup implementation and CI were already committed at660799f.
+Fetched origin/main: no divergence. Its Backend CI run52336095503 completed
+success: https://github.com/Imitoralog02/ecommerce_be/actions/runs/52336095503.
+This publication contains documentation only. Check its exact final HEAD/run in
+GitHub and ignored .local-runtime/ci-publish/backup-handoff.json; the earlier run
+does not establish the outcome of a later commit. No runtime changes, local
+database tests, deployment or admin repository changes are needed for this edit.
+clean-code-context remains absent at repository/home paths; direct workflow used.
+
+The preceding backup regression used official MSI PowerShell7.6.11 at
+C:/Program Files/PowerShell/7/pwsh.exe, with valid Microsoft signature. It was
+already installed; no reinstall or persistent PATH change was needed. A fresh
+Windows PowerShell5 process resolves it. Reopen VSCode/Terminal to refresh PATH,
+or invoke the absolute path when the current terminal cannot resolve pwsh.
+
+scripts/test-backup.ps1 passed12/12 scenarios, including five-DB/Redis restores,
+schema/sequence/Unicode/BYTEA checks, tampering, failed restore rollback, alerts,
+retention, exclusive locks and temporary Windows task registration/removal.
+Fixture databases, containers, task and temporary files were removed; no new
+volumes remained. Real backup policy/config/task settings and versions retained.
+The real scheduled backup independently succeeded at02:00 on2026-12-29.
+
+Preservation at2026-12-28T19:06:20Z: all69 table fingerprints, existing accounts/
+sessions, Redis carts, five database OIDs and .env unchanged. All seven actual
+service process identities stayed unchanged and healthy. The five main Docker
+containers and volume inventory were unchanged. One pre-existing transient
+container ended independently; no foreign resources were removed. Android
+package identity and all eight persistent file hashes were unchanged.
+
+Private baselines/debug files were cleaned; compact acceptance.json and owner
+marker remain under ignored .local-runtime/pwsh-backup-check/<UUID>, located via
+current.txt. Latest12-pass receipt is in .local-runtime/backup-acceptance.
+The user subsequently reran the script and supplied another12/12 PASS result.
+No application or backup code correction was needed. Local checks for this
+documentation edit: git diff --check and review of the exact staged file.
+
 ## Latest task: CI committed/pushed and hosted Actions verified
 
 User explicitly authorized CI commits/push to backend/admin main and fixing
