@@ -1,5 +1,53 @@
 # Công việc tiếp theo sau nghiệm thu bốn nhóm admin
 
+## Rà soát cập nhật 28/12/2026 UTC
+
+**Cập nhật Flutter CI:** đã sửa và push riêng5 file tại `9ebbc7c`.
+[Run52369546691](https://github.com/Imitoralog02/ecommerce_fe/actions/runs/52369546691)
+success: format/analyze,436 tests,9 native-runner guards và APK debug đạt.
+Hai lượt local trên snapshot có UI/cart/ví chưa commit đều đạt452 tests,
+9 guards và build; lượt hai có cả chatbot ở thời điểm snapshot. Các chỉnh sửa
+chatbot/test tiếp tục phát sinh sau đó chưa thuộc snapshot/commit CI. Giữ nguyên
+những thay đổi local, bản cài và phiên app; secure storage tự refresh hợp lệ.
+P1-1 đã xong phần CI; native smoke UI mới và xuất bản UI vẫn là việc riêng.
+
+Đối chiếu mã/handoff của ba checkout và trạng thái GitHub Actions thực tế.
+Đây là audit, không phải lần chạy lại toàn bộ test hoặc kiểm thử production.
+Backend/admin sạch; Flutter nhánh `dev` còn thay đổi UI/cart/ví demo và test
+chưa commit. Không sửa/commit/push các thay đổi frontend trong lượt rà soát này.
+
+| Repository | CI mới nhất được kiểm tra | Kết quả |
+| --- | --- | --- |
+| Backend | `ab49dd6`, [run52366961456](https://github.com/Imitoralog02/ecommerce_be/actions/runs/52366961456) | Success;307 Java tests/67 suites,0skip/fail, lint và7 JAR |
+| Admin | `ff66dcb`, [run52296752467](https://github.com/Imitoralog02/ecommerce_admin/actions/runs/52296752467) | Success |
+| Flutter | `9ebbc7c` trên main, [run52369546691](https://github.com/Imitoralog02/ecommerce_fe/actions/runs/52369546691) | Success;436 tests,9 native-runner guards và APK debug |
+
+Log Flutter của lượt lỗi cũ `32ce6e6` xác nhận `dart format --output=none --set-exit-if-changed lib test`
+phát hiện3 file cần format: `ai_visual_search_dialog.dart`,
+`settings_screen.dart`, `lookbook_screen.dart`; exit1. Đây là kết quả commit
+đã push, không chứng minh toàn bộ checkout dirty hiện tại chỉ có3 lỗi này.
+Đã chạy lại đủ pipeline sau sửa; không tắt bước format. Run mới ở bảng trên
+là bằng chứng hosted của bản sửa CI, không bao gồm UI chưa commit.
+
+Thứ tự hiện tại dưới đây thay thế các đề xuất cũ ở cuối tài liệu:
+
+| Ưu tiên | Công việc tiếp theo | Điều kiện hoàn tất |
+| --- | --- | --- |
+| P1-1 | Sửa Flutter CI và nghiệm thu thay đổi frontend còn local | Giữ các thay đổi UI/cart/ví đã có; kiểm tra format bằng đúng SDK CI, analyze/test/runner guards/build APK; hosted workflow của đúng commit xanh. Smoke guest/login/cart/checkout sau đổi UI bằng app QA riêng, giữ app thường. Commit/push frontend cần được yêu cầu riêng. |
+| P1-2 | Backup ngoài máy và cảnh báo có người nhận | Backup local và12 ca restore đã đạt. Thêm bản sao mã hóa ở kho ngoài máy, quyền/retention riêng, xác minh tải về+khôi phục DB tạm; gửi cảnh báo backup lỗi/quá hạn đến nơi nhận thật và thử tình huống gửi lỗi. Chốt mức mất dữ liệu/thời gian khôi phục chấp nhận được trước chọn PITR. |
+| P2-1 | Triển khai staging HTTPS tách biệt | DNS/TLS, Gateway/reverse proxy, DB/Redis/Kafka/secret riêng, chỉ public các cổng cần thiết; deploy từ artifact đã CI, migration/rollback và smoke release Android trên thiết bị riêng. Template hiện có chưa thay cho triển khai thật. |
+| P2-2 | Email khôi phục và tài khoản khách hàng | SMTP/sender/domain thật trên staging, kiểm tra delivery/lỗi/hết hạn/rate limit. Bổ sung xác minh email/resend, đổi mật khẩu khi đang login và yêu cầu xóa tài khoản với chính sách giữ chứng từ/audit. |
+| P2-3 | E2E, nhánh lỗi và giám sát nghiệp vụ | Fixture riêng với Kafka thật; mạng mất/kết nối lại, kill app, retry không trùng đơn, hết hàng/voucher/hold, quyền ảnh/camera. Theo dõi service down, pending order, outbox/mail backlog, hold lệch và backup quá hạn; có cảnh báo thử thực sự. Native/device/release chưa được thay thế bởi unit CI. |
+| P3-1 | Hoàn thiện hồ sơ/cài đặt và phân biệt dữ liệu demo | Birthday/gender và lựa chọn thông báo cần đồng bộ/hành vi thực theo tài khoản. Ví100.000đ/100xu/ngày hiện được chấp thuận là demo local: tiếp tục ghi rõ và tách checkout; không coi là số dư server. Sửa nội dung mẫu, Outfit đã lưu, điều khoản và chuỗi Việt/Anh không còn đúng chế độ API. |
+| P3-2 | Catalog và UX khi dữ liệu lớn | RemoteProductRepository còn `_loadPages` tải hết, cần phân trang/lọc/sort server, hủy request cũ, cache/loading/error đúng; đo tải trước đặt mục tiêu. Kiểm tra font lớn, reader, mạng yếu và admin màn nhỏ. |
+| P3-3 | Đồng bộ tài liệu và bảo vệ chất lượng thay đổi | Thay checklist/test counts cũ bằng bằng chứng theo commit; giữ contract/QA script tái lập được. Required checks/branch protection cần owner thiết lập riêng; cân nhắc contract tests/OpenAPI để giảm lệch DTO. |
+
+Không đưa A01–A05, R06, checkout/wishlist/cart hoặc bốn nhóm admin trở lại
+danh sách chưa làm. Thanh toán online, hãng vận chuyển, push điện thoại,
+loyalty thật/đổi xu, AI/chat/lookbook CMS vẫn là mở rộng cần chốt nghiệp vụ.
+Dev manager chưa autostart sau Windows reboot; đây là cải tiến dev riêng,
+không thay cho deployment/supervisor staging/production.
+
 **Cập nhật bảo mật backend:** đã bổ sung kiểm tra secret bắt buộc trước DB cho
 production/staging, CORS allowlist, rate limit Redis tại Gateway/Auth và giới hạn
 body/header, gồm chunked/multipart. Có template và runner bảo mật không cho
@@ -64,7 +112,7 @@ không đồng nghĩa đã có ví xu/tự tích/đổi điểm cho khách hàng
 | R03 | Email khôi phục dùng địa chỉ thật | Dev SMTP là Mailpit; đăng ký mới kiểm tra cú pháp/trùng email, chưa có xác minh sở hữu email trong mã được rà. | SMTP giao thư thật, sender/domain/TLS và cấu hình tách môi trường; thử phát thư/thư lỗi/expired code/không lộ tài khoản. Quyết định thêm verify-email và resend có giới hạn; email giả không được hứa khôi phục ngoài Mailpit dev. |
 | R04 | Vận hành staging/production và cảnh báo | Đã có manager7 JVM dev và [backup tự động](automatic-backup.md):02:00,14 phiên bản, retry, alert, restore thử5 DB/Redis và dọn fixture. Lịch thật đã chạy thành công; dữ liệu/phiên được bảo toàn. | Còn bản sao ngoài máy/kho riêng, PITR nếu cần, cảnh báo gửi ra nơi nhận thực tế và giám sát service down, đơn pending, tồn/hold lệch, outbox/Kafka/mail backlog. Staging/production cần deployment/supervisor riêng; admin dùng static build/reverse proxy. Dev manager chưa tự chạy khi Windows reboot. |
 | R05 | CI thiết bị/E2E và nhánh lỗi | Đã thêm workflow riêng cho backend/admin: Node24/Java21, Checkstyle/ESLint/TS,307 Java tests với PG/Redis tạm,138 React tests và build7 JAR/staging/production; không skip/fail. Workflow đã push, cả Backend CI và Admin CI hosted trên GitHub đều success; logs thật xác nhận counts. Xem [CI](ci.md). | Còn smoke checkout/API với Kafka thật có fixture an toàn, native/release/iOS và thiết bị thật: camera/gallery/quyền từ chối, app bị kill, mạng yếu/mất/kết nối lại, đổi tài khoản, checkout retry, phông lớn/reader. Không dùng main làm fixture. Required checks/branch protection và staging device smoke cần nghiệm thu trên GitHub/môi trường triển khai. |
-| R06 | Vòng đời phiên admin | Admin chỉ dùng access token sessionStorage; hết JWT mặc định30 phút nhận401 và quay login; chưa có refresh flow. Logout tại `AdminPage.tsx:13` chỉ clear local; login nhận refresh từ Auth nhưng không quản lý trong DTO/flow. | Chọn chủ đích phiên: cảnh báo hết hạn/khôi phục form hoặc refresh an toàn; logout thu hồi phiên server theo hợp đồng đã chọn. Giữ receipt không chứa PII, tránh mất/double-submit khi hết phiên, role revoke vẫn có hiệu lực ngay. Không giải quyết bằng kéo dài TTL tùy tiện. |
+| R06 | Vòng đời phiên admin — đã hoàn tất | Đã refresh/reauth giữ form, chống response phiên cũ và logout thu hồi refresh server; xem admin-session-lifecycle.md. | Duy trì regression khi đổi Auth/admin; access JWT còn hiệu lực theo TTL trong phạm vi hợp đồng hiện tại. Không còn là việc chưa triển khai. |
 
 ## P3 — hoàn thiện UX và khả năng mở rộng
 
@@ -89,13 +137,9 @@ không đồng nghĩa đã có ví xu/tự tích/đổi điểm cho khách hàng
 
 ## Thứ tự triển khai đề xuất
 
-Ba bước P1 đầu đã hoàn tất; tiếp tục từ bước4.
-
-1. Auth A01+A02, kèm test lỗi trên DB riêng.
-2. Home A03 và lịch sử A04, kiểm thử guest/refresh chậm/restart với sản phẩm mới.
-3. Phân loại dữ liệu QA A05; giữ nguyên mọi bằng chứng nghiệp vụ/audit.
-4. R01–R05 để có bản staging/release vận hành được; R06 tránh mất thao tác admin.
-5. U01–U07 theo nhu cầu sử dụng; chỉ bắt đầu P4 khi được yêu cầu riêng.
+Theo bảng cập nhật đầu tài liệu: Flutter CI/frontend → backup ngoài máy/cảnh báo
+→ staging HTTPS → email/tài khoản → E2E/giám sát → UX/catalog/hợp đồng.
+A01–A05 và R06 đã hoàn tất; giữ test hồi quy thay vì lập lại công việc cũ.
 
 Các kết quả34 backend/101 React và native API35 trước đó là bằng chứng lịch sử
 của đợt nghiệm thu, không phải lần chạy mới trong audit này. Chưa có tải thực tế

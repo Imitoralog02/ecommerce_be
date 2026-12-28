@@ -2,6 +2,65 @@
 
 Repository: D:\app\srcvscode\ecommerce_be
 
+## Latest task: NÉORA Gemini chatbot, source integration
+
+User requested a chatbot tab in Flutter and explicitly chose real backend AI
+with Google Gemini. Added public POST /api/v1/chatbot/messages in Customer,
+Gateway routing/40s chat timeout, a 128KiB body guard, Redis per-address minute
+and global UTC-day request budgets, and server-only Gemini configuration.
+The AI receives curated app facts plus a bounded, whitelisted public catalog
+sample. No user orders/profile/addresses/tokens are sent by backend; only typed
+conversation and public facts go to Gemini. Output is structured answer plus
+allowlisted app navigation codes. No commerce/account tool or write capability.
+Disabled/missing key fails explicitly; provider errors are sanitized. No SDK,
+DB migration/business write, main service restart/deploy, .env modification,
+Android install/session action, agents, commit or PR. Existing work preserved.
+
+New source: customer-service/.../chatbot, resources/chatbot/neora-knowledge.txt,
+tests/chatbot; gateway ChatbotProxyTest; http-guard ChatbotBodyLimitTest;
+docs/neora-chatbot.md. Changed CustomerSecurityConfig, customer application.yml,
+AuthHeaderFilter, HttpGuardPolicy and .env.example. Exact-path/SHA256 guarded
+external edits prepared in frontend ignored .dart_tool/chatbot-backend.
+Checks: 17 new JUnit tests pass with no skips (Customer15, Gateway1, HTTP guard1),
+using ephemeral fake Gemini/catalog HTTP, MockMvc and mocked rate decisions.
+Customer/Gateway bootJar builds pass. Final frontend suite464 tests and analyzer pass, including draft clearing on account change. No real Gemini smoke/rollout performed;
+the user said they will add a key, but it was still absent at latest check.
+Backend docs/prioritized-roadmap.md became dirty concurrently and was untouched. No GEMINI_API_KEY was present in backend
+environment or .env during read-only presence checks; no key values printed.
+Need a configured key and a compatible guarded configuration rollout for live AI.
+clean-code-context absent; direct continuity followed. Keep backend and frontend
+handoffs separate. Canonical guide docs/neora-chatbot.md.
+
+
+## Latest task: cross-project priorities reviewed after backend CI publication
+
+User requested review/recommendations only. No agents, code fix, push, runtime/
+database/app/session action. Backend started clean atab49dd6, admin clean at
+ff66dcb. Flutter dev at32ce6e6 has unrelated uncommitted UI/cart/demo wallet work;
+read only, preserve it. Existing clean-code-context paths remain absent.
+
+Live GitHub API confirms backend run52366961456 success (307tests/67suites,
+0skip/fail,7JARs; prior publication receipt), admin run52296752467 success,
+Flutter main run52012310989 failure. Authenticated job160817308133 log confirms
+format check needs3 files: ai_visual_search_dialog.dart, settings_screen.dart,
+lookbook_screen.dart; analyze/test/native guards/APK skipped. Do not conclude
+remaining Flutter stages pass or that dirty local state has only these3 issues.
+
+Updated docs/prioritized-roadmap.md with current evidence and priorities:
+Flutter CI/frontend acceptance; off-machine backup and delivered alerts;
+isolated HTTPS staging; real SMTP/email verification/change-password/account
+deletion; E2E with real Kafka/negative paths and operational monitoring; profile/
+notification preferences, honest demo content, catalog pagination/UX/contracts.
+R06 row corrected to completed. Core Auth/Home/history/QA reports/admin/checkout
+remain completed within earlier acceptance scope. Wallet activation100000VND and
+100coins/day are approved local demos, not a new backend integration or defect.
+
+Audit combines static files/current GitHub results, not a fresh complete test/
+load/device run. No endpoint/keystore/provider settings were created. Local docs
+only; no commit/push requested in this turn. Next recommended implementation is
+Flutter CI repair with existing local work preserved. Relevant paths are roadmap
+and this handoff; use git diff --check for these documentation edits.
+
 ## Latest task: publish the remaining backup verification handoff
 
 User authorized reviewing remaining backend changes, committing/pushing the

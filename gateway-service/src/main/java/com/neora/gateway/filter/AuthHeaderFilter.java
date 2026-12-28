@@ -65,7 +65,7 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
             if (request.getContentLengthLong() > maximum) { response.sendError(413, "Request too large"); return; }
             byte[] body = request.getInputStream().readNBytes(maximum + 1);
             if (body.length > maximum) { response.sendError(413, "Request too large"); return; }
-            HttpRequest.Builder outbound = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15))
+            HttpRequest.Builder outbound = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(matches(request.getRequestURI(), "/api/v1/chatbot") ? 40 : 15))
                     .method(request.getMethod(), body.length == 0 ? HttpRequest.BodyPublishers.noBody()
                             : HttpRequest.BodyPublishers.ofByteArray(body));
             copy(request, outbound, HttpHeaders.AUTHORIZATION);
@@ -94,6 +94,7 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
     }
 
     private String route(String path) {
+        if (matches(path, "/api/v1/chatbot")) return customer;
         if (matches(path,"/api/v1/returns") || matches(path,"/api/v1/admin/returns")) return customer;
         if (path.matches("/api/v1/products/[^/]+/reviews") || matches(path,"/api/v1/reviews")) return customer;
         if (matches(path,"/api/v1/admin/warehouses")) return catalog;

@@ -24,6 +24,7 @@ public class CustomerSecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.POST,"/api/v1/chatbot/messages").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/products/*/reviews","/api/v1/reviews/*/images/*").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((request,response,error) -> response.sendError(401)))

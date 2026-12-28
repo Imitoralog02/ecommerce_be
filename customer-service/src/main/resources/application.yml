@@ -22,6 +22,12 @@ services:
   order-url: ${ORDER_URL:http://localhost:8084}
 
 app:
+  chatbot:
+    enabled: ${NEORA_CHATBOT_ENABLED:false}
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-helium}
+    requests-per-minute: ${NEORA_CHATBOT_REQUESTS_PER_MINUTE:12}
+    daily-limit: ${NEORA_CHATBOT_DAILY_LIMIT:100}
   jwt:
     secret: ${JWT_SECRET:change-this-development-secret-32-chars}
     ttl: ${JWT_TTL:PT30M}

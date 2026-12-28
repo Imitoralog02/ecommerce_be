@@ -50,6 +50,7 @@ public record HttpGuardPolicy(List<String> origins, ClientAddress addresses, int
     }
 
     public int bodyLimit(String path) {
+        if (path.equals("/api/v1/chatbot/messages")) return Math.min(requestBytes, 128 * 1024);
         if (path.equals("/api/v1/auth") || path.startsWith("/api/v1/auth/")) return authBytes;
         return media(path) ? mediaBytes : requestBytes;
     }
