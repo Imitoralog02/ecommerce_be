@@ -2,6 +2,76 @@
 
 Repository: D:\app\srcvscode\ecommerce_be
 
+## Publication: local-data upgrade acceptance assets
+
+User now explicitly authorizes commit/push of the local-upgrade tests and
+acceptance documents in backend/frontend and checking/fixing exact GitHub CI.
+This authorization supersedes the previous task's no-push note below. No app
+install/restart, backend rollout, business write or account/session change.
+No agents. Skill file still absent; supplied continuity workflow followed.
+
+Backend scope: this handoff, docs/local-data-upgrade.md and sanitized
+local-data-upgrade-acceptance.json. Frontend scope: its handoff, guide and2 native
+fixture files. Exclude root hs_err_pid30024.log, all runtime receipts/backups,
+credentials/defines, APKs and keys. Main/origin/main matched at review start:
+backend a639112, frontend0665916. No forced push or overwrite of staged work.
+Both fixture format checks and analyzer --fatal-infos passed; acceptance JSON
+valid. Existing workflows are used unchanged. Frontend guide clarifies the exact
+ORG_GRADLE_PROJECT_NEORA_E2E environment variable and that hosted CI does not
+replay the three-stage native upgrade. Normal app must remain untouched.
+
+Authoritative status for THIS publication: ignored
+.local-runtime/local-upgrade-publication/current.txt points to scoped commit,
+exact-SHA run/job receipts and final preservation/outcome. Read those receipts;
+previous successful workflows do not prove the newly pushed commits. Before
+baseline captured read-only: app identity/files, five databases/session/cart,
+.env, seven main JVM identities/health and canonical Flutter artifacts. Final
+comparison allows only natural refresh consumption with valid successors.
+## Current task completed: legacy local upgrade and normal-app deployment
+
+User explicitly authorized QA legacy-to-current in-place upgrade, then normal
+app update with the existing package/key, preserving data, wallets/coins and
+login. Completed on emulator5554. No further deployment/commit/push authorized
+by this handoff. clean-code-context absent at specified paths; continuity rules
+followed directly, no agents. Email verification/OTP remain deferred.
+
+QA753c09b ->0665916: real Android old binary seeded4 V1 wallets across owners,
+transactions, search prefix/sample suffix, real/sample4242 cards, settings,
+legacy product IDs, pending checkout and Keystore session. Explicit install-r
+kept QA UID and prefs/secure files before launch. All native assertions passed
+at first upgrade and actual cold restart, official integration result=true with
+zero failures in3 stages. Current app code needed no migration fix. Collector
+uses SDK ext.flutter.driver/request_data directly to avoid host Dart-driver OOM.
+Temporary QA gateway was replaced after memory exhaustion; only owned QA JVMs
+were stopped, and no main JVM restarted. Private Gradle memory/Windows-platform
+workarounds never touched canonical toolchain configs or global settings.
+
+Normal com.ecommerce.app.ecommerce_fe updated from exact published0665916
+candidate:456 runtime source files matched, installed APK SHA pinned and later
+read from device. Existing signing SHA256 matched before installation. Same
+UID10213/firstInstallTime and all8 persistent files/digest before first launch.
+App restored same real account without credentials; all3 original wallet JSONs
+including money, coins and transactions match both initial and pre-install
+baselines byte-for-byte. Main app foreground with no uncaught own-process logs.
+Original server sessions retained; natural refresh consumption has valid active
+successors. Full-task comparison:68 non-session tables/carts/.env and all7 main
+JVM identities/health unchanged. No rollback of legitimate earlier admin edits.
+
+Reusable frontend2 integration fixtures and guide saved; both analyze with
+--fatal-infos without issues. Backend docs/local-data-upgrade.md and sanitized
+docs/local-data-upgrade-acceptance.json describe exact evidence. Original325/
+474 unit suites and hosted CI are prior publication evidence, not newly rerun.
+No application Java/Dart runtime source/schema change in this task.
+
+Private task pointer .local-runtime/local-upgrade/current.txt holds normal
+original APK and consistent91MB data tar plus private before/after evidence.
+Keep them ignored/private; tar does not back up Android Keystore. Never uninstall
+normal app or restore stale refresh tokens. QA package/containers/JVMs/ports,
+sources/builds/APKs/credentials removed;2 Windows-locked empty source directories
+remain with no files or links. No live QA service remains. Concurrent root
+hs_err_pid30024.log belongs to VS Code Java language-server OOM; left unchanged,
+not included in acceptance/publishing. Next: user can request review/commit of
+new docs/fixtures; no automatic push or further app/backend deployment.
 ## Current publication: reviewed backend/frontend commits and exact CI
 
 User explicitly authorized separating the pending backend/frontend changes,
