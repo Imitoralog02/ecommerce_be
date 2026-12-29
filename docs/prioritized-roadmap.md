@@ -1,5 +1,41 @@
 # Công việc tiếp theo sau nghiệm thu bốn nhóm admin
 
+## Thứ tự hiện tại sau nghiệm thu lỗi checkout
+
+Người dùng hoãn xác minh email thật và OTP qua SMTP; không triển khai nhóm này
+trong bước tiếp theo. Công cụ offsite/SMTP backup đã được kiểm thử bằng kho mã hóa
+local và SMTP loopback, nhưng chưa có kho/người nhận thật để kích hoạt. Giữ
+template tắt; không coi là đã có bản ngoài máy hay cảnh báo đến người nhận thật.
+Frontend native acceptance đã hoàn tất và xuất bản trước đó; các con số/checklist
+Flutter chưa nghiệm thu ở phần 28/12 bên dưới là lịch sử. Rà soát hiện tại chỉ
+đọc mã/tài liệu/Git, không chạy lại test hay kiểm tra GitHub Actions trực tiếp.
+
+Checkout mất mạng/gửi lặp/hết phiên/process death đã nghiệm thu trên stack/app
+QA riêng; hai lỗi frontend đã sửa,474 tests đạt. Xem checkout-resilience.md.
+Đợt dọn mock frontend cũng đã hoàn tất source và467 tests riêng;474 là lượt
+tổng hợp sau checkout, không cộng hai count. Còn nghiệm thu nâng cấp dữ liệu local
+cũ/UI tương ứng trên QA; app thường hiện vẫn giữ binary cũ. Không lập lại thẻ mẫu,
+Outfit cố định hoặc xóa widget như lỗi chưa được sửa trong source.
+
+1. Review, tách nhóm commit backend (backup/Gemini/QA tools) và frontend
+   (mock cleanup/checkout), push khi được yêu cầu và xác nhận hosted CI đúng SHA.
+2. Nghiệm thu nâng cấp từ dữ liệu local cũ trên QA: migration lịch sử tìm kiếm,
+   thẻ/link mẫu, hồ sơ/cài đặt và giữ ví/xu; rồi cập nhật app dev đang dùng bằng
+   đúng package/key sau khi được yêu cầu, đối chiếu dữ liệu/phiên trước-sau.
+3. Đồng bộ birthday/gender và tùy chọn thông báo theo tài khoản, bảo đảm cờ có
+   tác dụng đúng phạm vi. Không đồng nhất preference với tích hợp push điện thoại.
+4. Tối ưu catalog cho dữ liệu lớn: luồng getAllProducts/searchProducts vẫn
+   _loadPages hết catalog; hoàn thiện phân trang/lọc/sort và chống response cũ.
+5. Triển khai staging HTTPS tách DB/Redis/Kafka/secret và ký Android release thật
+   khi có hạ tầng. Template hiện có chưa là staging thật.
+6. Kích hoạt kho backup ngoài máy thật khi có đích, restore từ kho đó để kiểm
+   chứng; thêm giám sát service/outbox/hold/backup và cảnh báo bên ngoài máy.
+7. Hoàn thiện đổi mật khẩu khi đang login, yêu cầu xóa tài khoản/chính sách giữ
+   chứng từ; nghiệm thu thiết bị thật/quyền camera/thư viện/accessibility/tải.
+
+Xác minh email/OTP SMTP vẫn hoãn. Thanh toán online, hãng vận chuyển, push và
+loyalty/ví thật là mở rộng cần chốt phạm vi, không phải lỗi checkout còn tồn tại.
+
 ## Rà soát cập nhật 28/12/2026 UTC
 
 **Cập nhật Flutter CI:** đã sửa và push riêng5 file tại `9ebbc7c`.

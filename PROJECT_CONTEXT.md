@@ -2,7 +2,201 @@
 
 Repository: D:\app\srcvscode\ecommerce_be
 
-## Latest task: NÉORA Gemini chatbot, source integration
+## Current publication: reviewed backend/frontend commits and exact CI
+
+User explicitly authorized separating the pending backend/frontend changes,
+committing and pushing to GitHub, fixing failing Actions, preserving live data
+and the normal app/session. Both actual checkouts track main/origin/main at
+publication start (backend b96c58e, frontend753c09b); earlier dev-only notes are
+historical. Do not force-push, reset user edits or merge an unrelated branch.
+
+Reviewed plan: backend3 groups (Gemini overload, encrypted offsite/SMTP backup,
+isolated checkout QA tools/docs); frontend2 groups (mock cleanup/local migration,
+checkout recovery/reauth). No private .env, backup, token, APK, key or runtime
+fixture is included. Email verification/OTP and real delivery stay deferred.
+
+Local verification: backend325 JUnit tests/74 suites, zero skipped/failures,
+Checkstyle and7 bootJARs against disposable PostgreSQL/Redis; helper10 and
+SMTP7 tests. Frontend474 tests, analyze/format and9 runner guards; APK built
+only on disposable source. No live service/app deployment or business API write.
+
+Authoritative publication evidence: backend ignored
+.local-runtime/ci-release/e237577a2bfd465e89f3c37aac1f4bd3/final.json plus per-repo commit/run/job
+receipts. Compare exact pushed head_sha and workflow conclusion there/on GitHub;
+a previous successful run is not proof for a new commit. Runtime/account/cart/
+session/app/artifact before/after preservation is in the same task receipt.
+Do not publish private baseline/log files. No agents; clean-code-context absent
+at repository/home paths, supplied continuity workflow followed directly.
+
+## Current review: remaining work reprioritized after checkout
+
+User asked for next-work list only. Read current Git/handoffs/source and disabled
+delivery config; no new test/runtime/deploy/push. Updated prioritized-roadmap.md:
+review/separate pending commits and exact hosted CI; QA legacy-local migration/UI
+acceptance before normal-app upgrade; profile/preferences sync; bounded catalog
+pagination; real HTTPS staging/signing; actual off-machine backup/observability;
+password/account lifecycle and device/release acceptance. Mock cleanup source is
+already complete (467 tests); combined checkout snapshot474, not additive counts.
+Keep wallet/coins demo. Email verification/SMTP OTP remain explicitly deferred.
+Neither GitHub CI nor main-app update was performed in this review.
+
+## Latest task: isolated checkout failure/recovery accepted
+
+User authorized tests/fixes for network loss, duplicate submission, actual QA
+process restart and expired session, preserving main app/data/sessions. No
+commit/push or main service rollout requested. No agents. Email/OTP still deferred.
+Task root pointer .local-runtime/checkout-resilience/current.txt; owner
+980816cbcfb14d4cb91540a2f2487493. Extensive preexisting frontend mock-cleanup and
+backend backup/Gemini changes preserved by hashes, no agents/commit/push/deploy.
+
+Reproduced2 frontend regressions before fix: definitive401 refresh rejection
+stayed on checkout with snackbar; empty cart after interrupted commit hid pending
+order recovery. Canonical frontend now has CheckoutScreen login redirect and
+CartScreen recovery banner/CheckoutViewModel resolve action. RemoteCheckoutRepository
+exposes owner-scoped pending state and shares resolve/abandon fence with create.
+Resolve never creates orders;404 alone cannot clear a pending marker.503 refresh
+outage retains the session. Seven checkout-only source/test paths applied with
+HEAD/status/SHA guards, preserving prior edits. Separate frontend guide/handoff
+updated; see frontend docs/checkout-resilience.md. No Java/API/schema change.
+
+Checks:474 full Flutter unit/widget tests pass on exact source snapshot including
+prior cleanup changes;7 new regressions also rerun/pass on canonical checkout;
+analyzer clean;9 native-runner guards pass; canonical format274 files unchanged;
+QA APK builds pass. Real emulator5554 two-phase native target passed twice on
+fresh PostgreSQL5DB/Redis/Kafka,7 JVM18080-18086 and fault proxy18180. Drop before
+POST, drop after commit, duplicate HTTP same key/double tap, real Auth version/
+refresh expiry and relogin, and actual QA-only force-stop after held commit all
+accepted. Relaunch restores secure session/UID and finds exact order from empty
+cart without new POST. First driver exit1 is intentional only after checkpoint;
+recovery driver exit0. Each run5 orders CANCELLED/RELEASED, COD VOID/collected0,
+no holds/unpublished events; first run independently confirmed10 Kafka inbox rows.
+Native harness initial misses due keyboard/hit tests were fixed, not weakened.
+
+Reusable Windows fixtures: scripts/checkout-qa/{prepare.ps1,stack.mjs,run-native.ps1,
+README.md}. Fresh prepare+seven-JAR build, stack lifecycle/HTTP stop and native
+runner have been exercised; normal artifacts untouched. No stdin dependency for
+shutdown. Backend docs/checkout-resilience.md records exact coverage/limits.
+
+Preservation:68 non-session tables, accounts/carts, .env and all7 main JVM
+identities unchanged; all7 health UP. No old session removed;1 natural consumed_at
+refresh with valid active successor. Normal package/UID/version/install and7
+other persistent files unchanged, only secure storage naturally refreshed.
+Never restore stale tokens. QA packages/ports/containers/JVMs removed; source
+copies/APKs/credential fixtures/private baselines cleaned, sanitized receipts
+retained under the owned task root. No other task runtime/real backup deleted.
+One empty frontend directory remains Windows-locked under that task root; no
+source/credentials remain in it. Preexisting Gradle/Flutter helpers were retained,
+not killed to remove an empty directory. See acceptance.json residual field.
+Next: review/publish changes only if requested. Normal installed app remains
+its existing binary/session; no automatic update. Email/OTP still deferred.
+clean-code-context skill absent at repository/Codex-home paths; direct workflow.
+
+## Current planning: email verification/SMTP OTP deferred
+
+User explicitly postponed real-email verification and SMTP OTP. Keep these as
+future scope; do not implement or activate them next. Existing disabled backup
+delivery tooling is retained, not removed. Review only in this turn: Git/handoffs,
+prioritized roadmap, environment/security docs and frontend mock-data audit.
+No application change, new test run, runtime action, commit or push.
+Recommended next functional task: isolated QA checkout failure/recovery acceptance
+(network loss, process death, duplicate retry, stock/voucher conflicts, expired
+session), fixing observed failures. Current backend backup and Gemini changes
+still need separate reviewable commits and exact hosted CI verification when
+explicitly authorized. Then address misleading frontend payment/search/outfit
+placeholders, profile/preference sync and catalog pagination; deploy isolated
+HTTPS staging once infrastructure exists. Existing successful happy-path checkout
+and admin acceptance are not reopened as missing features.
+
+## Latest task: offsite backup tooling accepted, real delivery unconfigured
+
+User authorized preparation, isolated restore testing and cleanup, preserving
+all main data, app sessions and seven bootRun services. No real storage account,
+SMTP sender or recipient exists yet: prepare disabled templates and setup guide;
+do not claim off-machine storage or real inbox delivery. Registration email
+verification is separate from backup SMTP and has not been changed.
+
+Implemented restic encrypted repository transport, download/manifest checks and
+five-DB/Redis temporary restore before remote verification/retention; DPAPI
+credentials; SMTP worker with persistent retry queue/deduplication; independent
+Windows watchdog. New code: scripts/backup/Backup.{Transport,Offsite,
+Notifications}.psm1, scripts/backup-delivery, install-backup-tools.ps1,
+test-backup-delivery.ps1 and test-backup-delivery-guards.ps1. Backup CLI/Core/
+Runtime extended compatibly; CI adds npm-ci and loopback SMTP tests. README,
+automatic-backup.md and new docs/backup-offsite.md cover setup/recovery/limits.
+
+Checks passed: local regression12/12; encrypted LOCAL repository + SMTP fixture
+delivery12/12; configuration/monitor guards14; SMTP tests7/7; CI/helper tests10/10;
+git diff --check clean. Delivery includes absent-local restore, wrong password,
+corrupt repository data, queue retry/dedup/recovery, overdue watchdog, exact-owned
+task lifecycle and retention preserving foreign snapshots. No real S3/provider
+or inbox acceptance, no GitHub CI run/push performed for this task.
+Real backup b20261229041242433-931b547b Verify succeeded on five temporary DBs
+and isolated Redis; main data was not restored over. Created only disabled real
+.local-db-backups/automatic/delivery.json; existing config/schedule/.env hashes
+unchanged. Portable pinned restic under .local-runtime/backup-tools and installed
+Node dependencies remain as runtime tools.
+
+Preservation:68 non-session tables unchanged, account hashes/carts unchanged;
+no old session removed, one natural consumed_at rotation with active successor.
+Only FlutterSecureStorage changed as expected for that refresh; other7 app files,
+normal package/UID/version/install unchanged. All7 actual JVM identities intact
+and health UP; unrelated Gemini source/test/docs hashes unchanged. No restart,
+deployment, Android launch/install/clear, commit/push/agents. No active test cells.
+Fixtures (DBs, containers, SMTP process, monitor tasks, directories) verified absent;
+private baselines/helpers removed. Sanitized evidence retained at
+.local-runtime/offsite-acceptance/{acceptance.json,test-receipt.json} and original
+.local-runtime/backup-acceptance/test-receipt.json. Do not delete real backups/tools.
+
+Next requires user-supplied real storage and SMTP sender/recipient, configured
+privately following docs/backup-offsite.md. Initialize/pin a dedicated real repo,
+Publish/VerifyRemote, confirm TestAlert in real inbox, then InstallMonitor.
+Recovery password must be stored off-machine; DPAPI alone is not recovery media.
+Local watchdog cannot alert while whole PC is offline; external heartbeat remains
+unconfigured. Auth signup email verification is a separate future feature.
+clean-code-context absent at repository/Codex-home paths; direct rules followed.
+
+## Latest task: Gemini live acceptance completed
+
+User supplied the key privately in .env and authorized connection checks and
+running the chatbot. No Gemini key value was logged. Models GET200 confirmed
+key/model visibility; direct Java generation identified provider503/high demand
+for gemini-helium. Stable gemini-3.1-flash-lite returned200 with structured JSON.
+Changed only GEMINI_MODEL in .env (key/all unrelated values unchanged).
+
+Actual runtime had been started by user as seven bootRun JVMs at03:59Z, unlike
+the stale dev-manager state. Verified each port/PID/create/executable/command
+hash. Restarted only Customer24552 gracefully via exact identity; hidden
+bootRun launcher now runs Customer37296. Six other actual JVM identities stayed
+unchanged. All7 live health endpoints UP. No auth/session change, business API
+write, migration, Android action, commit/push/PR or agents.
+
+Public Gateway live acceptance: coin100/day/demo HTTP200; wallet100000VND demo
+HTTP200; contextual withdrawal follow-up HTTP200/cannot withdraw; valid actions
+and Cache-Control no-store; user message1001 chars HTTP400 before provider.
+Private baseline/launcher/logs/acceptance.json in
+.local-runtime/chatbot-live/f762b968-83b9-4ac7-b32b-8b43b9c6d33a.
+Frontend ignored .dart_tool/chatbot-live contains guarded operational scripts.
+
+Source fix: GeminiChatClient maps upstream503 as temporary provider busy with
+Retry-After30, like429, without exposing provider details or automatic retry.
+Added single-call503 regression. Customer chatbot JUnit tests rerun16/16 pass,
+0skips; log frontend build/chatbot-live-overload-tests.log. Earlier Gateway/
+body-guard tests/build tasks were checked UP-TO-DATE, not rerun. Frontend code
+unchanged and its prior464-pass suite was not rerun. Updated chatbot docs/model
+example. Only client/test/docs and handoffs remain changed; .env is ignored.
+
+Manager configuration source feature was prepared/tested then entirely removed
+because current launcher is bootRun; exact original hashes/fragments checked.
+Its isolated lifecycle tests passed and fixtures shut down. A dormant manager
+was briefly started by normal CLI detection; it correctly refused foreign
+bootRun ports. Disabled its recovery and shut it down with zero owned JVMs,
+leaving all actual services intact. Default manager state is now stopped, with
+an unused private Customer chatbot snapshot; frozen original snapshot unchanged.
+No release was imported or managed JVM launched. Do not use stale manager PIDs
+or start manager against occupied ports. No remaining live-connection blocker.
+clean-code-context still absent; supplied continuity workflow followed.
+
+## Previous task: NÉORA Gemini chatbot, source integration
 
 User requested a chatbot tab in Flutter and explicitly chose real backend AI
 with Google Gemini. Added public POST /api/v1/chatbot/messages in Customer,
@@ -25,9 +219,8 @@ Checks: 17 new JUnit tests pass with no skips (Customer15, Gateway1, HTTP guard1
 using ephemeral fake Gemini/catalog HTTP, MockMvc and mocked rate decisions.
 Customer/Gateway bootJar builds pass. Final frontend suite464 tests and analyzer pass, including draft clearing on account change. No real Gemini smoke/rollout performed;
 the user said they will add a key, but it was still absent at latest check.
-Backend docs/prioritized-roadmap.md became dirty concurrently and was untouched. No GEMINI_API_KEY was present in backend
-environment or .env during read-only presence checks; no key values printed.
-Need a configured key and a compatible guarded configuration rollout for live AI.
+At that earlier source-only handoff, the key was absent and live checks were
+pending. This is superseded by the successful live acceptance above.
 clean-code-context absent; direct continuity followed. Keep backend and frontend
 handoffs separate. Canonical guide docs/neora-chatbot.md.
 
