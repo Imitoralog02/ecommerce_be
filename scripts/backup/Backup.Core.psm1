@@ -73,10 +73,15 @@ function Get-BackupVersions($Root) {
 function Assert-BackupSet($Root,[string]$Id) {
     if($Id -cnotmatch '^b\d{17}-[a-f0-9]{8}$'){throw 'Invalid backup version ID'}
     $folder=Assert-BackupChild $Root.path (Join-Path $Root.path "versions/$Id")
-    $manifest=Read-BackupJson (Join-Path $folder 'manifest.json')
-    if(-not $manifest -or $manifest.owner -ne $Root.owner.id -or $manifest.id -cne $Id -or $manifest.complete -ne $true){throw 'Incomplete or foreign backup set'}
+    return Assert-BackupSnapshot $Root $folder $Id $Root.owner.id
+}
+function Assert-BackupSnapshot($Root,[string]$Folder,[string]$Id,[string]$ExpectedOwner) {
+    if($Id -cnotmatch '^b\d{17}-[a-f0-9]{8}$' -or $ExpectedOwner -cnotmatch '^[a-f0-9]{32}$'){throw 'Invalid backup snapshot identity'}
+    $folder=Assert-BackupChild $Root.path $Folder
+    $manifest=Read-BackupJson (Assert-BackupChild $folder (Join-Path $folder 'manifest.json'))
+    if(-not $manifest -or $manifest.owner -cne $ExpectedOwner -or $manifest.id -cne $Id -or $manifest.complete -ne $true){throw 'Incomplete or foreign backup set'}
     if($manifest.prefix -cnotmatch '^[A-Za-z][A-Za-z0-9_]*_$' -or $manifest.prefix.Length -gt 40){throw 'Invalid snapshot database prefix'}
-    $dbManifest=Read-BackupJson (Join-Path $folder 'database-manifest.json')
+    $dbManifest=Read-BackupJson (Assert-BackupChild $folder (Join-Path $folder 'database-manifest.json'))
     if(-not $dbManifest -or $dbManifest.verified -ne $true -or $dbManifest.prefix -cne $manifest.prefix){throw 'Missing verified database manifest'}
     $expected=@('database-manifest.json','redis.rdb')+@($script:Services|ForEach-Object {$manifest.prefix+$_+'.sql'})
     if(@($manifest.files.Keys).Count -ne $expected.Count){throw 'Unexpected backup file set'}

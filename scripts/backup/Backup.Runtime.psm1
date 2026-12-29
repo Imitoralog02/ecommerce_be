@@ -135,7 +135,7 @@ function Write-BackupFailure($Root,$Config,[string]$Id,[string]$Operation,[strin
         catch{Write-BackupEvent $Root 'notification-warning' $Id 'Windows Event Log unavailable; persistent alert.json and nonzero task result remain available'}
     }
 }
-function Invoke-BackupOperation($Root,$Config,[ValidateSet('Run','Verify')][string]$Operation,[string]$Version) {
+function Invoke-BackupOperation($Root,$Config,[ValidateSet('Run','Verify')][string]$Operation,[string]$Version,[switch]$DeferRetention) {
     $id='b'+[DateTime]::UtcNow.ToString('yyyyMMddHHmmssfff')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)
     $work=New-BackupWork $Root $id
     $log=Join-Path $Root.path "logs/$id.log"
@@ -164,8 +164,10 @@ function Invoke-BackupOperation($Root,$Config,[ValidateSet('Run','Verify')][stri
             $published=$true
             $null=Assert-BackupSet $Root $id
             $status.lastSuccess=@{id=$id;completedAt=[DateTime]::UtcNow.ToString('o')}
-            $removed=Invoke-BackupRetention $Root $Config.keepVersions
-            Write-BackupEvent $Root 'retention' $id ("Removed owned versions: "+@($removed).Count)
+            if(-not $DeferRetention){
+                $removed=Invoke-BackupRetention $Root $Config.keepVersions
+                Write-BackupEvent $Root 'retention' $id ("Removed owned versions: "+@($removed).Count)
+            }
         }else{
             if(-not $Version){$versions=@(Get-BackupVersions $Root);if(-not $versions.Count){throw 'No successful backup version'};$Version=$versions[0].id}
             $set=Assert-BackupSet $Root $Version
@@ -204,4 +206,8 @@ function Invoke-BackupOperation($Root,$Config,[ValidateSet('Run','Verify')][stri
     if(-not $success){throw "Backup $Operation failed. Run=$id; inspect status/alert and private log: $log"}
     return @{operation=$Operation;outcome='success';run=$id;version=if($Operation -eq 'Run'){$id}else{$Version}}
 }
-Export-ModuleMember -Function Invoke-BackupOperation,Clear-BackupResources,Assert-BackupDatabaseState
+function Test-BackupRestoration($Root,$Config,$Set,[string]$Work,[string]$Log) {
+    Test-BackupDatabases $Root $Config $Set $Work $Log
+    $null=Test-BackupRedis $Root $Config (Join-Path $Set.path 'redis.rdb') $Work $Log
+}
+Export-ModuleMember -Function Invoke-BackupOperation,Clear-BackupResources,Assert-BackupDatabaseState,New-BackupWork,Test-BackupRestoration

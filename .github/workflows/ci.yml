@@ -32,6 +32,10 @@ jobs:
           cache-read-only: ${{ github.event_name == 'pull_request' }}
       - name: Test CI isolation and dev-manager helpers
         run: node --test scripts/ci/core.test.mjs scripts/dev-services/core.test.mjs
+      - name: Install backup email test dependencies
+        run: npm ci --prefix scripts/backup-delivery --ignore-scripts --no-audit --no-fund
+      - name: Test backup SMTP with an isolated loopback server
+        run: npm test --prefix scripts/backup-delivery
       - name: Lint, all tests and seven boot JARs against disposable PostgreSQL/Redis
         run: node scripts/ci/backend.mjs
       - name: Remove only containers owned by this CI run

@@ -1,0 +1,9 @@
+{
+  "name": "neora-backup-delivery",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test *.test.mjs" },
+  "dependencies": { "nodemailer": "11.4.1" },
+  "devDependencies": { "smtp-server": "3.23.5" }
+}

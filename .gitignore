@@ -52,3 +52,6 @@ out/
 /.PROJECT_CONTEXT/
 /.admin-acceptance.local/
 /.ci-build/
+
+# Standalone backup SMTP dependency installation (lockfile is tracked).
+/scripts/backup-delivery/node_modules/

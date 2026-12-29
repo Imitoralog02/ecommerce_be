@@ -284,6 +284,10 @@ phụ thuộc của trigger. Để chạy theo lịch và giữ nhiều phiên b
 Lịch mặc định02:00,14 bản thành công, có retry/alert và kiểm tra khôi phục vào
 DB/Redis tạm. Hướng dẫn backup thủ công bên trên vẫn dùng để xuất5 SQL đọc được.
 
+Để thêm kho ngoài máy mã hóa, retention và email cảnh báo có retry, xem
+[backup ngoài máy và SMTP](docs/backup-offsite.md). Template mặc định tắt;
+cần cấu hình kho và email người nhận thật trước khi kích hoạt.
+
 CI có runner riêng tạo PostgreSQL/Redis độc lập, không dùng hạ tầng hoặc dữ liệu
 dev: `node scripts/ci/backend.mjs`. Xem [pipeline backend/admin](docs/ci.md).
 Các runner thủ công bên dưới vẫn giữ hợp đồng trước đây; giữ hạ tầng Docker
