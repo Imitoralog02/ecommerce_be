@@ -9,20 +9,21 @@ asked as a guest; private destination screens still require login.
 
 The key belongs only in the backend process environment or the ignored backend
 `.env` for local `bootRun`. Never put it in Flutter defines, APK/assets, Git,
-screenshots or request URLs. Existing `.env` is not modified by this change.
+screenshots or request URLs. Only configure provider settings on the server.
 
 ```dotenv
 NEORA_CHATBOT_ENABLED=true
 GEMINI_API_KEY=your-private-key
-GEMINI_MODEL=gemini-helium
+GEMINI_MODEL=gemini-3.1-flash-lite
 NEORA_CHATBOT_REQUESTS_PER_MINUTE=12
 NEORA_CHATBOT_DAILY_LIMIT=100
 ```
 
 Create a key in [Google AI Studio](https://aistudio.google.com/apikey).
 The model is configurable; use a model available to the key's project. The
-default `gemini-helium` is listed as stable in the
-[current model documentation](https://aistudio.google.com/docs/models/gemini-helium).
+example uses stable `gemini-3.1-flash-lite`, which supports structured output
+and has a Free Tier in the
+[model documentation](https://aistudio.google.com/docs/models/gemini-3.1-flash-lite).
 This implementation uses the documented
 [generateContent REST API](https://aistudio.google.com/api-reference/generate-content/generate-content),
 with `x-goog-api-key`, separate `systemInstruction`, text-only contents and
@@ -57,7 +58,8 @@ payments, issues refunds, activates wallets or submits support tickets.
 - Disabled or missing key: 503 / CHATBOT_NOT_CONFIGURED; no paid provider call.
 - Request budget exhausted: 429 / CHATBOT_RATE_LIMITED plus Retry-After.
 - Redis unavailable: 503; no provider call (budget protection fails closed).
-- Provider errors, invalid/truncated/blocked output, timeout: sanitized 503.
+- Provider HTTP429/503: sanitized CHATBOT_PROVIDER_BUSY with Retry-After30; no automatic retry.
+- Other provider errors, invalid/truncated/blocked output, timeout: sanitized 503.
   Upstream response bodies and credentials are never returned to the app.
 
 Redis enforces the per-verified-address minute limit and a global UTC-day budget.
@@ -111,5 +113,13 @@ creates orders or modifies business data. A mocked test pass is not a live pass.
 The dev service manager freezes an environment snapshot: editing `.env` alone
 does not update running generations. Do not manually patch its private snapshot;
 use a compatible, reviewed configuration rollout before claiming AI is enabled.
-Build artifacts prepared by this task are the normal Customer/Gateway bootJARs;
-none was imported/restarted into the running dev manager during source checks.
+Live acceptance on 2026-12-29 used the existing seven bootRun services. Google
+returned HTTP503/high demand for gemini-helium. Only GEMINI_MODEL in .env was
+changed to gemini-3.1-flash-lite; only verified Customer was restarted as bootRun.
+Coin guidance, wallet activation and a contextual withdrawal follow-up all
+returned HTTP200 through Gateway; oversized input returned400. Actions and
+no-store headers were valid. All7 services were UP and the other6 process
+identities unchanged. No JAR release was imported. Private receipts are under
+.local-runtime/chatbot-live/f762b968-83b9-4ac7-b32b-8b43b9c6d33a.
+The stale manager is stopped/detached; do not start it against occupied bootRun
+ports or assume its old recorded PIDs are the current services.

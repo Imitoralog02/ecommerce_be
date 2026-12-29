@@ -62,7 +62,7 @@ public class GeminiChatClient {
                     .POST(HttpRequest.BodyPublishers.ofByteArray(mapper.writeValueAsBytes(body))).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
             try (var input = response.body()) {
-                if (response.statusCode() == 429) {
+                if (response.statusCode() == 429 || response.statusCode() == 503) {
                     throw new ChatbotException(503, "CHATBOT_PROVIDER_BUSY",
                             "Trợ lý AI đang bận. Vui lòng thử lại sau.", 30);
                 }

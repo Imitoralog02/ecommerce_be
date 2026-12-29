@@ -99,6 +99,18 @@ class GeminiChatClientTest {
                 .isInstanceOfSatisfying(ChatbotException.class, e -> assertThat(e.retryAfter()).isEqualTo(30));
     }
 
+    @Test void overloadedProviderSignalsRetryWithoutLeakingDetailsOrRetrying() {
+        status = 503;
+        response = "secret-for-test and upstream details";
+        assertThatThrownBy(() -> client(true, "test-key").generate("context", turns()))
+                .isInstanceOfSatisfying(ChatbotException.class, e -> {
+                    assertThat(e.code()).isEqualTo("CHATBOT_PROVIDER_BUSY");
+                    assertThat(e.retryAfter()).isEqualTo(30);
+                    assertThat(e.getMessage()).doesNotContain("secret-for-test", "upstream");
+                });
+        assertThat(calls.get()).isEqualTo(1);
+    }
+
     @Test void rejectsBlockedTruncatedMalformedAndOversizedResponses() {
         for (String invalid : List.of("not json", "{\"candidates\":[]}",
                 "{\"candidates\":[{\"finishReason\":\"MAX_TOKENS\"}]}",
