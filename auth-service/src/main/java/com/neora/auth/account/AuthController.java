@@ -56,10 +56,9 @@ public class AuthController {
     @PutMapping("/me")
     public AuthResponse.User update(@AuthenticationPrincipal AuthenticatedUser user,
                                     @Valid @RequestBody UpdateProfileRequest request) {
-        return auth.updateProfile(user.id(), request.fullName(), request.phone());
+        return auth.updateProfile(user.id(), request);
     }
 
-    public record UpdateProfileRequest(@NotBlank @Size(max = 100) String fullName, @Size(max = 20) String phone) {}
     public record RefreshRequest(@NotBlank String refreshToken) {}
     public record PasswordResetRequest(@Email @NotBlank String email) {}
     public record PasswordResetConfirm(@Email @NotBlank String email,

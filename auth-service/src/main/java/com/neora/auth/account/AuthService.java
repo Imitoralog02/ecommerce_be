@@ -78,6 +78,14 @@ public class AuthService {
         return AuthResponse.User.from(users.save(find(userId).withProfile(fullName.trim(), normalize(phone))));
     }
 
+    public AuthResponse.User updateProfile(String userId, UpdateProfileRequest request) {
+        find(userId);
+        if (request.getBirthday() != null && request.getBirthday().isAfter(java.time.LocalDate.now(java.time.ZoneOffset.UTC))) {
+            throw new IllegalArgumentException("Ngày sinh không được ở tương lai");
+        }
+        return AuthResponse.User.from(users.updateProfile(userId, request, Instant.now()));
+    }
+
     private AuthResponse response(UserAccount user) {
         return response(user, refreshTokens.issue(user.id()));
     }

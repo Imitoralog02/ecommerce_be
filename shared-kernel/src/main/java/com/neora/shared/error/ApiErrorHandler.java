@@ -13,6 +13,12 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiErrorHandler {
+    @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
+    ResponseEntity<ApiError> malformed(org.springframework.http.converter.HttpMessageNotReadableException error, HttpServletRequest request) {
+        // Handle binding errors here rather than forwarding to a protected /error route.
+        // Do not echo input values, parser internals or personal details in the response.
+        return body(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Dữ liệu yêu cầu không đúng định dạng", request, Map.of());
+    }
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     ResponseEntity<ApiError> denied(org.springframework.security.access.AccessDeniedException error,HttpServletRequest request) {return body(HttpStatus.FORBIDDEN,"FORBIDDEN",error.getMessage(),request,Map.of());}
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)

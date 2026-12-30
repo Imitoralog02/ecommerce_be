@@ -14,7 +14,9 @@ public class UserAccountRepository {
     private static final RowMapper<UserAccount> USER = (rs, row) -> new UserAccount(
             rs.getString("id"), rs.getString("email"), rs.getString("password_hash"),
             rs.getString("full_name"), rs.getString("phone"), rs.getString("role"),
-            rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(), rs.getLong("security_version"));
+            rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(), rs.getLong("security_version"),
+            rs.getObject("birthday", java.time.LocalDate.class),
+            rs.getString("gender") == null ? null : ProfileGender.valueOf(rs.getString("gender")));
     private final JdbcTemplate jdbc;
 
     public UserAccountRepository(JdbcTemplate jdbc) {
@@ -65,6 +67,20 @@ public class UserAccountRepository {
 
     public void requireEnabled(String id) {
         if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT enabled FROM account.users WHERE id=?",Boolean.class,id))) throw new org.springframework.security.authentication.BadCredentialsException("Tài khoản không hoạt động");
+    }
+
+    public UserAccount updateProfile(String id, UpdateProfileRequest request, Instant now) {
+        // Change only the current account's supplied profile fields, never its credentials/role.
+        jdbc.update("""
+                UPDATE account.users SET full_name=?,phone=?,
+                    birthday=CASE WHEN ? THEN ? ELSE birthday END,
+                    gender=CASE WHEN ? THEN ? ELSE gender END,updated_at=? WHERE id=?
+                """, request.getFullName().trim(),
+                request.getPhone() == null || request.getPhone().isBlank() ? null : request.getPhone().trim(),
+                request.birthdaySupplied(), request.getBirthday() == null ? null : java.sql.Date.valueOf(request.getBirthday()),
+                request.genderSupplied(), request.getGender() == null ? null : request.getGender().name(),
+                Timestamp.from(now), id);
+        return findById(id).orElseThrow();
     }
 
     public boolean updatePassword(String id, String passwordHash, Instant now) {
