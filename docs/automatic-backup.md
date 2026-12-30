@@ -33,6 +33,18 @@ Chọn thời gian/số bản/thư mục khác trong lần Initialize đầu:
 Các lệnh sau phải dùng cùng `-BackupRoot` nếu đã đổi. Thư mục phải mới/trống hoặc
 có owner marker đúng checkout; công cụ từ chối nhận thư mục đang có dữ liệu lạ.
 `config.json` không chứa password/token, giữ Docker executable/context được chọn.
+`dockerReadyTimeoutSeconds` mặc định 300 giây (cho phép 1–900). Cấu hình cũ
+chưa có trường này vẫn dùng mặc định. Trước dump/restore, công cụ chờ engine
+trong context đã pin; mỗi lệnh probe bị giới hạn tối đa 10 giây. CLI treo chỉ
+bị dừng đúng process probe, không kill/restart Docker Engine hoặc container.
+
+Với máy dev dùng Docker Desktop, có thể thêm đường dẫn tuyệt đối
+`dockerDesktopExecutable` tới `C:\Program Files\Docker\Docker\Docker Desktop.exe`
+vào config đã có owner. Chỉ hỗ trợ context `desktop-linux`. Khi probe đầu tiên
+thất bại, công cụ yêu cầu mở Desktop tối đa một lần, ở chế độ thu nhỏ và chỉ
+khi chưa có process Desktop tại đường dẫn đó. Engine đang khỏe không bị tác
+động; không đổi cài đặt autostart Windows/Docker và không tự chạy Compose up.
+Không cấu hình launcher thì chỉ chờ; hết hạn vẫn trả lỗi và giữ bản tốt cũ.
 Có thể chỉnh `dailyAt`/`keepVersions` trong config; cài lại schedule khi đổi giờ.
 Không đổi owner hoặc prefix để vượt kiểm tra. `.env` và khóa ký cần được giữ bằng
 quy trình quản lý secret riêng; công cụ không chép chúng vào dump.
@@ -58,6 +70,10 @@ Dump chứa dữ liệu cá nhân/password hash/phiên, không upload Git hoặc
 
 Task tên `NEORA-Backup-<owner>` thuộc Windows user đã cài, quyền Limited,
 Interactive; không lưu mật khẩu Windows. Docker Desktop phải chạy trong user đó.
+InstallSchedule ưu tiên `C:\Program Files\PowerShell\7\pwsh.exe` nếu đã cài,
+tránh phụ thuộc đường dẫn PowerShell trong một phiên bản ứng dụng Codex. Nếu
+chưa có, dùng executable của process hiện tại. Cài lại lịch giữ kiểm tra owner,
+script/arguments/working directory và executable đã ghi nhận; không nhận task lạ.
 Lịch hằng ngày cộng một trigger sau đăng nhập 5 phút để chạy bù. `-IfDue` chỉ chạy
 nếu chưa có bản thành công trong kỳ 02:00 gần nhất, tránh tạo bản trùng khi login.
 Task bật StartWhenAvailable, IgnoreNew, thử lại 3 lần cách 15 phút, giới hạn 2 giờ.
@@ -107,11 +123,34 @@ Sau khi ngắt cứng Windows/Docker, tài nguyên tạo dở chưa kịp ghi id
 cần đối chiếu thủ công. Công cụ không đoán rồi xóa theo wildcard. Không xóa log
 Windows toàn hệ thống chỉ để dọn một lần kiểm thử.
 
+## Nghiệm thu khôi phục lịch sau lỗi Docker Engine
+
+Đã chuyển task hiện tại sang PowerShell7 cài cố định, bật wait300s và launcher
+Desktop được pin; giữ02:00,14phiên bản,trigger đăng nhập,retry3lần/15phút và
+không chồng lệnh. Chạy task thật qua Task Scheduler trả LastTaskResult0, tạo
+snapshot mới; cảnh báo Run cũ chỉ được giải quyết sau thành công thực tế.
+Verify độc lập cùng snapshot khôi phục5DB và Redis vào tài nguyên tạm đạt.
+
+7scenario readiness và12scenario backup đạt; thử cold-start/hang bằng fixture,
+không tắt/restart Docker đang phục vụ app. Database/container/task/file thử đã
+dọn. Đối chiếu68bảng nghiệp vụ,giỏ hàng,phiên gốc,app UID/file local/ví/xu,
+7process backend,.env và APK build sẵn giữ nguyên. Biên bản riêng nằm tại
+`.local-runtime/backup-recovery/current.txt`; backup tốt được giữ theo retention.
+Các kết quả trên thuộc nghiệm thu local trước khi xuất bản mã. Offsite/email
+người nhận vẫn chưa kích hoạt.
+
 ## Kiểm thử hồi quy
 
 ```powershell
 pwsh -NoProfile -File scripts/test-backup.ps1
+pwsh -NoProfile -File scripts/test-backup-readiness.ps1
 ```
+
+Backend CI có job Windows riêng kiểm tra cú pháp các script/module backup và
+chạy 7 tình huống readiness bằng child process/engine giả lập. Job không mở
+Docker Desktop, không kết nối database và không cài lịch thật. Bộ 12 tình huống
+restore/retention/Task Scheduler đầy đủ vẫn chạy riêng trên môi trường Windows
+có Docker; không coi job readiness là nghiệm thu khôi phục toàn bộ dữ liệu.
 
 Suite tạo 5 DB `ecommerce_bktest_<UUID>_*`, Redis không mạng/cổng và thư mục có
 dấu cách. Kiểm tra versioning, restore/schema/sequence/trigger/Unicode/BYTEA,

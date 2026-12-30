@@ -58,6 +58,10 @@ function Assert-BackupConfig($Config) {
     if($Config.redisContainer -notmatch '^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$'){throw 'Invalid Redis container name'}
     if($Config.dockerExecutable -notmatch '\.exe$' -or -not [IO.Path]::IsPathFullyQualified($Config.dockerExecutable)){throw 'Docker executable must be an absolute .exe path'}
     if($Config.testMode -and $Config.prefix -eq 'ecommerce_'){throw 'Test mode cannot use main databases'}
+    if($Config.ContainsKey('dockerReadyTimeoutSeconds') -and (($Config.dockerReadyTimeoutSeconds -isnot [long] -and $Config.dockerReadyTimeoutSeconds -isnot [int]) -or $Config.dockerReadyTimeoutSeconds -lt 1 -or $Config.dockerReadyTimeoutSeconds -gt 900)){throw 'Docker readiness timeout must be 1..900 seconds'}
+    if($Config.ContainsKey('dockerDesktopExecutable') -and $Config.dockerDesktopExecutable){
+        if(-not [IO.Path]::IsPathFullyQualified($Config.dockerDesktopExecutable) -or [IO.Path]::GetFileName($Config.dockerDesktopExecutable) -ine 'Docker Desktop.exe' -or $Config.dockerContext -cne 'desktop-linux'){throw 'Docker Desktop launcher requires an absolute Docker Desktop.exe path and desktop-linux context'}
+    }
 }
 function Get-BackupVersions($Root) {
     $versions=@()

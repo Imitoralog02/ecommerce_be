@@ -133,6 +133,13 @@ CREATE VIEW app.visible_records AS SELECT id,description FROM app.records;
     $schedule=Client 'InstallSchedule'
     $task=Get-ScheduledTask -TaskName $schedule.schedule.name
     Check ([int]$task.Settings.MultipleInstances -eq 2 -and $task.Settings.StartWhenAvailable -and $task.Settings.RestartCount -eq 3 -and @($task.Triggers).Count -eq 2) 'Task scheduler safeguards differ'
+    $stablePowerShell=Join-Path $env:ProgramFiles 'PowerShell/7/pwsh.exe'
+    if(Test-Path -LiteralPath $stablePowerShell){Check ($task.Actions[0].Execute -ieq $stablePowerShell) 'Schedule did not pin installed PowerShell7'}
+    $null=Client 'InstallSchedule'
+    $originalAction=$task.Actions[0]
+    $foreignAction=New-ScheduledTaskAction -Execute $originalAction.Execute -Argument ($originalAction.Arguments+' -UnexpectedFixtureArgument') -WorkingDirectory $originalAction.WorkingDirectory
+    $null=Set-ScheduledTask -TaskName $schedule.schedule.name -Action $foreignAction
+    try{Client 'InstallSchedule' -Failure}finally{$null=Set-ScheduledTask -TaskName $schedule.schedule.name -Action $originalAction}
     $null=Client 'RemoveSchedule'
     Check (-not(Get-ScheduledTask -TaskName $schedule.schedule.name -ErrorAction SilentlyContinue)) 'Fixture schedule not removed'
     Pass 'real Windows daily schedule registered with retry/no overlap and removed'

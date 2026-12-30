@@ -1,6 +1,7 @@
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot 'Backup.Core.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Postgres.psm1') -DisableNameChecking
+Import-Module (Join-Path $PSScriptRoot 'Backup.Readiness.psm1') -DisableNameChecking
 . (Join-Path $PSScriptRoot '../postgres-tools.ps1')
 $script:Repository=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $script:Services=@('auth','catalog','customer','order','notification')
@@ -147,7 +148,7 @@ function Invoke-BackupOperation($Root,$Config,[ValidateSet('Run','Verify')][stri
     Write-BackupEvent $Root 'started' $id $Operation
     try{
         # Establish Docker connectivity before accessing or changing any temp resource.
-        $null=Invoke-BackupDocker $Config @('version','--format','{{.Server.Version}}') $log
+        Wait-BackupDocker $Config $log
         if($Operation -eq 'Run'){
             & (Join-Path $PSScriptRoot '../database.ps1') -Action Backup -Directory $work -PostgresPrefix $Config.prefix -CleanupFailure -FailureLog $log *>> $log
             $redisInfo=New-BackupRedis $Root $Config $work $log

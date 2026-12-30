@@ -30,7 +30,7 @@ try{
         if(Test-Path -LiteralPath $configPath){throw 'Configuration already exists; edit config.json deliberately, then reinstall schedule if changing its time'}
         $docker=(Get-Command docker.exe -CommandType Application|Select-Object -First 1).Source
         $context=(& $docker context show).Trim();if($LASTEXITCODE -ne 0){throw 'Cannot select Docker context'}
-        $config=@{schema=1;prefix=$PostgresPrefix;keepVersions=$KeepVersions;dailyAt=$DailyAt;redisContainer=$RedisContainer;dockerExecutable=$docker;dockerContext=$context;testMode=[bool]$TestMode;windowsEventLog=(-not $TestMode)}
+        $config=@{schema=1;prefix=$PostgresPrefix;keepVersions=$KeepVersions;dailyAt=$DailyAt;redisContainer=$RedisContainer;dockerExecutable=$docker;dockerContext=$context;dockerReadyTimeoutSeconds=300;testMode=[bool]$TestMode;windowsEventLog=(-not $TestMode)}
         Assert-BackupConfig $config
         Write-BackupJson $configPath $config
         $result=@{message='Backup root initialized';root=$root.path;dailyAt=$DailyAt;keepVersions=$KeepVersions}
@@ -131,9 +131,14 @@ try{
                 $name='NEORA-Backup-'+$root.owner.id.Substring(0,12)
                 $description='NEORA_BACKUP_OWNER='+$root.owner.id+';ROOT='+$root.path
                 $existing=Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
-                $pwsh=(Get-Process -Id $PID).Path
+                $currentPowerShell=(Get-Process -Id $PID).Path
+                $installedPowerShell=Join-Path $env:ProgramFiles 'PowerShell/7/pwsh.exe'
+                $pwsh=if(Test-Path -LiteralPath $installedPowerShell -PathType Leaf){$installedPowerShell}else{$currentPowerShell}
                 $arguments='-NoProfile -NonInteractive -WindowStyle Hidden -File "'+(Join-Path $PSScriptRoot 'backup.ps1')+'" -Action Run -IfDue -BackupRoot "'+$root.path+'"'
-                if($existing -and ($existing.Description -cne $description -or @($existing.Actions).Count -ne 1 -or $existing.Actions[0].Execute -ine $pwsh -or $existing.Actions[0].Arguments -cne $arguments)){throw 'Scheduled task ownership/action differs; refusing modification'}
+                $record=Read-BackupJson (Join-Path $root.path 'schedule.json')
+                $allowedPowerShell=@($pwsh,$currentPowerShell)
+                if($record -and $record.ContainsKey('executable') -and $record.name -ceq $name -and $record.description -ceq $description){$allowedPowerShell+=$record.executable}
+                if($existing -and ($existing.Description -cne $description -or @($existing.Actions).Count -ne 1 -or $existing.Actions[0].Execute -notin $allowedPowerShell -or $existing.Actions[0].Arguments -cne $arguments -or $existing.Actions[0].WorkingDirectory -ine $repository)){throw 'Scheduled task ownership/action differs; refusing modification'}
                 if($Action -eq 'RemoveSchedule'){
                     if($existing){Unregister-ScheduledTask -TaskName $name -Confirm:$false}
                     if(Test-Path -LiteralPath (Join-Path $root.path 'schedule.json')){Remove-Item -LiteralPath (Join-Path $root.path 'schedule.json') -Force}
@@ -146,7 +151,7 @@ try{
                     $principal=New-ScheduledTaskPrincipal -UserId ([Security.Principal.WindowsIdentity]::GetCurrent().Name) -LogonType Interactive -RunLevel Limited
                     $settings=New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 15) -ExecutionTimeLimit (New-TimeSpan -Hours 2) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
                     $null=Register-ScheduledTask -TaskName $name -Action $taskAction -Trigger @($trigger,$logon) -Principal $principal -Settings $settings -Description $description -Force
-                    $schedule=@{name=$name;description=$description;dailyAt=$config.dailyAt;user=$principal.UserId;registeredAt=[DateTime]::UtcNow.ToString('o')}
+                    $schedule=@{name=$name;description=$description;dailyAt=$config.dailyAt;user=$principal.UserId;executable=$pwsh;registeredAt=[DateTime]::UtcNow.ToString('o')}
                     Write-BackupJson (Join-Path $root.path 'schedule.json') $schedule
                     $result=@{message='Daily schedule installed; runs in current logged-in Windows user with Docker Desktop';schedule=$schedule}
                 }
