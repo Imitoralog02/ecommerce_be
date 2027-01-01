@@ -39,7 +39,7 @@ async function ready(check,label){
   throw Error('CI service not ready: '+label);
 }
 async function gradle(env){
-  const args=['-Pci=true','--no-daemon','--no-parallel','--max-workers=2','--project-cache-dir','.ci-build/gradle-cache','clean','check','bootJar','--continue','--console=plain'];
+  const args=['-Pci=true','--no-daemon','--no-parallel','--max-workers=2','--project-cache-dir','.ci-build/gradle-cache','clean','check','bootJar','--continue','--console=plain','--warning-mode=fail'];
   const executable=process.platform==='win32'?'cmd.exe':'bash';
   const arguments_=process.platform==='win32'?['/d','/s','/c','""'+path.join(ROOT,'gradlew.bat')+'" '+args.join(' ')+'"']:['./gradlew',...args];
   await new Promise((resolve,reject)=>{

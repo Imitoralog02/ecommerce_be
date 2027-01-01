@@ -5,5 +5,5 @@ import org.springframework.security.web.SecurityFilterChain; import tools.jackso
 @Configuration @EnableConfigurationProperties(JwtProperties.class)
 public class OrderSecurityConfig {
     @Bean BearerTokenFilter filter(JwtProperties p, ObjectMapper m){return new BearerTokenFilter(p,m);}
-    @Bean SecurityFilterChain chain(HttpSecurity h,BearerTokenFilter f)throws Exception{return ServiceSecurity.authenticated(h,f);}
+    @Bean SecurityFilterChain chain(HttpSecurity h,BearerTokenFilter f)throws Exception{return h.csrf(c->c.disable()).sessionManagement(s->s.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS)).authorizeHttpRequests(a->a.requestMatchers("/actuator/health/**","/internal/orders/**").permitAll().anyRequest().authenticated()).addFilterBefore(f,org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class).build();}
 }

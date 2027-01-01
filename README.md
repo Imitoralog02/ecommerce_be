@@ -12,12 +12,14 @@ Cấu hình production/staging bắt buộc secret riêng, CORS allowlist, rate 
 login/register dùng Redis và giới hạn body/header. Xem [hướng dẫn bảo mật và
 triển khai](docs/production-security.md), template [.env.production.example](.env.production.example).
 Các hướng dẫn localhost bên dưới dành cho dev; Java -jar không tự nạp dotenv.
-7 service dev hiện đã cập nhật và nghiệm thu Auth/catalog trên emulator;
+Bộ 7 service trước khi tách đã được nghiệm thu Auth/catalog trên emulator;
 [báo cáo rollout và bảo toàn dữ liệu](docs/dev-backend-rollout.md) ghi nhận JAR,
 backup và kết quả lượt cập nhật. Build mới không tự restart process hiện tại.
-Bộ quản lý [7 service dev](docs/dev-service-manager.md) cung cấp start/stop/status,
+Bộ quản lý [9 service dev](docs/dev-service-manager.md) cung cấp start/stop/status,
 restart/rollback, log và tự phục hồi JVM; tự đọc và giữ cấu hình dotenv riêng.
-Đã áp dụng cho cả7 service hiện có; dùng `status` để xem PID/release hiện tại.
+Danh sách service/cổng/database được quản lý trong [config/services.json](config/services.json).
+Inventory và Payment có database riêng; COD được giữ lại. Luồng SePay sandbox/Production,
+cấu hình IPN và chuyển dữ liệu cũ xem [hướng dẫn Inventory/Payment](docs/inventory-payment.md).
 
 ## 1. Yêu cầu
 
@@ -94,7 +96,7 @@ xem thư. Docker Compose **chưa khởi động các service Java**.
 ```
 
 `bootJar` tạo JAR cho các service. `Initialize` chỉ tạo database còn thiếu; không
-xóa hoặc tạo lại database đang có. PostgreSQL trên volume mới cũng tự tạo năm
+xóa hoặc tạo lại database đang có. PostgreSQL trên volume mới cũng tự tạo bảy
 database qua script trong `docker/postgres/`.
 
 Chọn cách chuẩn bị dữ liệu phù hợp trước khi khởi động ứng dụng:
@@ -108,8 +110,8 @@ Với bộ database hiện tại của dự án, dùng cách này để giữ d�
 ```
 
 Script áp dụng migration còn thiếu, không chạy lại phiên bản đã thành công.
-Nó chạy tạm năm service có PostgreSQL trên cổng `8181`, `8182`, `8184`, `8185`,
-`8186`, tắt worker/seed trong lúc chuẩn bị và **tự dừng khi hoàn tất**. Sau đó vẫn
+Nó chuẩn bị bảy service có PostgreSQL trên các cổng bảo trì `8181`, `8182`, `8184`,
+`8185`, `8186`, `8187`, `8188`, tắt worker/seed và **tự dừng khi hoàn tất**. Sau đó vẫn
 cần khởi động ứng dụng theo bước 5. Log ở `.local-runtime/migration-<thời gian>/`.
 
 Trước khi áp dụng **migration mới lên database có dữ liệu**, dừng các service đang
@@ -122,13 +124,13 @@ $backupDirectory = Join-Path '.local-runtime' ('before-migration-' + (Get-Date -
 
 ### Máy mới muốn khôi phục bộ dữ liệu đã sao lưu
 
-Chỉ dùng cách này khi năm database đích **còn trống, chưa chạy Flyway**. Thực hiện
-sau `Initialize` và trước lệnh migrate phía trên. Năm file SQL cần được chép sang
+Chỉ dùng cách này khi bảy database đích **còn trống, chưa chạy Flyway**. Thực hiện
+sau `Initialize` và trước lệnh migrate phía trên. Bảy file SQL cần được chép sang
 máy mới; các bản sao lưu riêng không nằm trong Git.
 
 ```powershell
 $backupDirectory = 'D:\PostgreSQL'
-foreach ($service in @('auth', 'catalog', 'customer', 'order', 'notification')) {
+foreach ($service in @('auth', 'catalog', 'customer', 'order', 'notification', 'inventory', 'payment')) {
     .\scripts\database.ps1 -Action Restore `
         -File (Join-Path $backupDirectory "ecommerce_$service.sql") `
         -TargetDatabase "ecommerce_$service"
@@ -139,13 +141,15 @@ foreach ($service in @('auth', 'catalog', 'customer', 'order', 'notification')) 
 Restore từ chối ghi đè database đã có bảng. Với database đang dùng, bỏ qua nhánh
 khôi phục này. Dump giữ cả cấu trúc, dữ liệu và lịch sử Flyway; không paste toàn
 bộ SQL vào Query Tool hoặc đặt dump vào thư mục migration.
+Bộ backup cũ chỉ có 5 database cần đi qua quy trình tách trong
+[hướng dẫn Inventory/Payment](docs/inventory-payment.md#chuyển-bộ-database-cũ).
 
 Seed mặc định tắt. Database tạo mới bằng Flyway có thể chưa có sản phẩm; Flyway
 không tự chép tám sản phẩm từ máy đang dùng. Nếu đã có bộ dữ liệu hiện tại, giữ
 nguyên các cờ seed `false` và `INVENTORY_DEMO_SEED_QUANTITY=0`. Chỉ dùng seed trên
 môi trường demo/test riêng theo [hướng dẫn dữ liệu](docs/database.md#seed-data-tách-khỏi-migration).
 
-## 5. Khởi động bảy service
+## 5. Khởi động chín service
 
 Dùng bộ quản lý sau khi Docker Compose và database đã sẵn sàng:
 
@@ -173,21 +177,23 @@ Thoát `bootRun` bằng Ctrl+C trước khi dùng manager start lại service đ
 | --- | --- | --- | --- |
 | 1 | Auth | 8081 | `.\gradlew.bat :auth-service:bootRun` |
 | 2 | Catalog | 8082 | `.\gradlew.bat :catalog-service:bootRun` |
-| 3 | Customer | 8086 | `.\gradlew.bat :customer-service:bootRun` |
+| 3 | Inventory | 8087 | `.\gradlew.bat :inventory-service:bootRun` |
 | 4 | Cart | 8083 | `.\gradlew.bat :cart-service:bootRun` |
-| 5 | Notification | 8085 | `.\gradlew.bat :notification-service:bootRun` |
-| 6 | Order | 8084 | `.\gradlew.bat :order-service:bootRun` |
-| 7 | Gateway | 8080 | `.\gradlew.bat :gateway-service:bootRun` |
+| 5 | Order | 8084 | `.\gradlew.bat :order-service:bootRun` |
+| 6 | Payment | 8088 | `.\gradlew.bat :payment-service:bootRun` |
+| 7 | Notification | 8085 | `.\gradlew.bat :notification-service:bootRun` |
+| 8 | Customer | 8086 | `.\gradlew.bat :customer-service:bootRun` |
+| 9 | Gateway | 8080 | `.\gradlew.bat :gateway-service:bootRun` |
 
 Các service PostgreSQL cũng tự kiểm tra/chạy Flyway khi khởi động bình thường.
 Worker xử lý đơn hàng và sự kiện hoạt động trong các phiên chạy này.
 
 ## 6. Kiểm tra đã chạy thành công
 
-Chạy `scripts/dev-services.ps1 status`, hoặc kiểm tra trực tiếp health của cả bảy service:
+Chạy `scripts/dev-services.ps1 status`, hoặc kiểm tra trực tiếp health của cả chín service:
 
 ```powershell
-8080..8086 | ForEach-Object {
+8080..8088 | ForEach-Object {
     $port = $_
     try {
         $health = Invoke-RestMethod "http://localhost:$port/actuator/health" -TimeoutSec 5
@@ -217,7 +223,7 @@ body đăng ký/đăng nhập và luồng sử dụng trong [hợp đồng Flutt
 Các lần chạy sau, nếu cấu hình và migration đã chuẩn bị xong:
 
 1. Mở Docker Desktop, chạy `docker compose up -d --wait`.
-2. Mở bảy terminal và chạy lại các lệnh `bootRun` ở bước 5.
+2. Dùng manager `start`, hoặc mở chín terminal cho các lệnh `bootRun` ở bước 5.
 3. Kiểm tra health và Gateway ở bước 6.
 
 `bootRun` biên dịch mã cần thiết. Khi cập nhật mã nguồn rồi dùng script cần JAR
@@ -269,7 +275,7 @@ Xem bảng/số dòng, kiểm tra liên kết và xuất bản sao SQL đầy đ
 .\scripts\database.ps1 -Action ERD -Directory docs\erd
 ```
 
-Backup cập nhật năm file `ecommerce_<service>.sql` trong thư mục đích sau khi
+Backup cập nhật bảy file `ecommerce_<service>.sql` trong thư mục đích sau khi
 khôi phục thử và đối chiếu cấu trúc/mọi dòng. SQL giữ lịch sử Flyway và thứ tự
 phụ thuộc của trigger. Để chạy theo lịch và giữ nhiều phiên bản, dùng
 [backup tự động](docs/automatic-backup.md):
@@ -312,9 +318,9 @@ giao dịch qua API đang được trỏ tới.
 | --- | --- |
 | `JAVA_HOME` trống, sai JDK hoặc không tìm được Java 21 | Trỏ `JAVA_HOME` đến JDK 21, cập nhật `PATH`, mở lại terminal và chạy hai lệnh kiểm tra Java ở bước 1. |
 | PowerShell chặn file `.ps1` | Nếu chính sách máy cho phép, chạy `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` trong terminal hiện tại rồi chạy lại script. |
-| Docker daemon/pipe không kết nối | Mở Docker Desktop, đợi engine sẵn sàng và kiểm tra `docker compose ps`. |
+| Docker daemon/pipe không kết nối, ví dụ thiếu `dockerDesktopLinuxEngine` | Mở Docker Desktop và đợi engine sẵn sàng. Chạy `docker compose ps`, bảo đảm PostgreSQL, Redis, Kafka và Mailpit đều healthy trước khi chạy service Java. |
 | `password authentication failed for user "ecommerce"` | Kiểm tra kết nối đúng `127.0.0.1:5433`, đúng mật khẩu của volume. Sửa `.env` không tự đổi mật khẩu trong PostgreSQL đã khởi tạo. |
-| PostgreSQL `connection refused` | Kiểm tra container `postgres` đang healthy; các URL JDBC trên máy phải dùng cổng 5433, không phải cổng 5432 bên trong container. |
+| PostgreSQL `connection refused`, hoặc `flywayInitializer`/`UnsatisfiedDependencyException` kèm `Connection to 127.0.0.1:5433 refused` | Khởi động Docker Desktop rồi kiểm tra `docker compose ps`. Nếu các container đang dừng, chạy `docker compose start postgres redis kafka mailpit`, đợi healthy rồi chạy lại các service Java. Các URL JDBC trên máy dùng cổng 5433; lỗi kết nối này không yêu cầu sửa migration hoặc tạo lại database. |
 | `Port ... already in use` | Dừng đúng phiên service cũ bằng `Ctrl+C`; kiểm tra PID bằng `Get-NetTCPConnection -State Listen -LocalPort 8081` với cổng đang lỗi. |
 | `Build service JARs...` hoặc không tìm thấy JAR khi migrate/test | Chạy `.\gradlew.bat bootJar` từ thư mục gốc trước khi dùng script. |
 | Flyway báo checksum/validation failed | Giữ nguyên file đã áp dụng, đối chiếu `flyway_schema_history`; thay đổi cấu trúc bằng migration mới theo [quy trình database](docs/database.md). |

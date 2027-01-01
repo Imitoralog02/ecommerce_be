@@ -51,9 +51,4 @@ class PostgresProductIntegrationTest {
         assertThat(products.findById(p.id())).contains(p);
     }
 
-    @Test void inventoryAndFlashSaleCannotReferToMissingProducts() {
-        assertThatThrownBy(() -> database.jdbc().update(
-                "INSERT INTO inventory.inventory_variants VALUES (?, ?, 'M', 'Black', 2)", UUID.randomUUID().toString(), "missing"))
-                .isInstanceOf(DataIntegrityViolationException.class);
-    }
 }

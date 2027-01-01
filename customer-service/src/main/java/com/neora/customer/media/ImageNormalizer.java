@@ -23,7 +23,7 @@ public class ImageNormalizer {
 
     public Image normalize(MultipartFile file) {
         if (file.isEmpty()) throw new MediaException(HttpStatus.BAD_REQUEST, "Vui lòng chọn một ảnh");
-        if (file.getSize() > MAX_BYTES) throw new MediaException(HttpStatus.PAYLOAD_TOO_LARGE, "Ảnh tối đa 8 MB");
+        if (file.getSize() > MAX_BYTES) throw new MediaException(HttpStatus.CONTENT_TOO_LARGE, "Ảnh tối đa 8 MB");
         try (var input = new MemoryCacheImageInputStream(new ByteArrayInputStream(file.getBytes()))) {
             var readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) throw unsupported();
@@ -51,7 +51,7 @@ public class ImageNormalizer {
                     var output = new ByteArrayOutputStream();
                     if (!ImageIO.write(result, "jpeg", output)) throw new IllegalStateException("JPEG encoder unavailable");
                     byte[] bytes = output.toByteArray();
-                    if (bytes.length > MAX_BYTES) throw new MediaException(HttpStatus.PAYLOAD_TOO_LARGE, "Ảnh sau xử lý vượt giới hạn 8 MB");
+                    if (bytes.length > MAX_BYTES) throw new MediaException(HttpStatus.CONTENT_TOO_LARGE, "Ảnh sau xử lý vượt giới hạn 8 MB");
                     return new Image(bytes, targetWidth, targetHeight);
                 } finally { result.flush(); }
             } finally { reader.dispose(); }

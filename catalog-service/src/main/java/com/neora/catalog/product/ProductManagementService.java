@@ -15,6 +15,7 @@ import java.util.List;
 @Service
 public class ProductManagementService {
     private final ProductRepository products;
+    @org.springframework.beans.factory.annotation.Autowired private com.neora.catalog.integration.InventoryClient remoteInventory;
     private final JdbcTemplate jdbc;
     public ProductManagementService(ProductRepository products,JdbcTemplate jdbc) { this.products=products; this.jdbc=jdbc; }
     @Transactional
@@ -33,13 +34,17 @@ public class ProductManagementService {
                 || request.colors().stream().map(Color::name).distinct().count()!=request.colors().size())
             throw new IllegalArgumentException("Size/màu không được trùng");
         if(request.active() && (old==null || request.imagePath()==null || request.imagePath().isBlank()
-                || jdbc.queryForObject("SELECT count(*) FROM inventory.inventory_variants WHERE product_id=? AND active",Long.class,id)==0))
+                || remoteInventory.active(id)==0))
             throw new ConflictException("Tạo sản phẩm nháp, thêm biến thể và ảnh trước khi mở bán");
         if(old!=null && jdbc.queryForObject("""
                 SELECT count(*) FROM flash_sale.flash_sale_offers o JOIN flash_sale.flash_sales c ON c.id=o.campaign_id
                 WHERE o.product_id=? AND c.active AND c.ends_at>CURRENT_TIMESTAMP AND o.sale_price>=?
                 """,Long.class,id,request.price())>0)
             throw new ConflictException("Giá thường phải cao hơn các giá Flash Sale còn hiệu lực");
+        if(old!=null) for(var variant:remoteInventory.variants(id)) {
+            if(!request.sizes().contains(variant.get("size")) || request.colors().stream().noneMatch(c->c.name().equals(variant.get("color"))))
+                throw new ConflictException("Size/màu còn được biến thể tồn kho sử dụng");
+        }
         Instant now=Instant.now();
         return products.save(new Product(id,request.pieceNumber().trim(),request.title().trim(),request.brand().trim(),
                 request.subCategory(),request.category().trim(),request.price(),request.originalPrice(),request.composition(),request.description(),

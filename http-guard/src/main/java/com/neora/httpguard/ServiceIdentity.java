@@ -6,7 +6,7 @@ import org.springframework.util.ClassUtils;
 
 /** The executable module determines its security role; renaming a deployment must not disable guards. */
 final class ServiceIdentity {
-    private static final List<String> MODULES = List.of("gateway", "auth", "catalog", "cart", "order", "notification", "customer");
+    private static final List<String> MODULES = List.of("gateway", "auth", "catalog", "cart", "order", "notification", "customer", "inventory", "payment");
     private ServiceIdentity() {}
     static String resolve(ConfigurableEnvironment env) {
         String found = null;

@@ -21,8 +21,12 @@ server:
   port: ${PORT:8084}
 services:
   cart-url: ${CART_URL:http://localhost:8083}
+  inventory-url: ${INVENTORY_URL:http://localhost:8087}
+  payment-url: ${PAYMENT_URL:http://localhost:8088}
   catalog-url: ${CATALOG_URL:http://localhost:8082}
 app:
+  payment:
+    remote-enabled: ${PAYMENT_REMOTE_ENABLED:true}
   promotion:
     seed-demo: ${PROMOTION_DEMO_SEED:false}
     reconcile-ms: ${PROMOTION_RECONCILE_MS:30000}
@@ -33,6 +37,7 @@ app:
     secret: ${JWT_SECRET:change-this-development-secret-32-chars}
     ttl: ${JWT_TTL:PT30M}
   kafka:
+    payment-topic: ${PAYMENT_TOPIC:payment.lifecycle.v1}
     order-topic: ${ORDER_TOPIC:order.lifecycle.v1}
     outbox-poll-ms: ${ORDER_OUTBOX_POLL_MS:5000}
 management:

@@ -9,6 +9,7 @@ import java.util.*;
 
 @Repository
 public class CatalogAdminRepository {
+    @org.springframework.beans.factory.annotation.Autowired private com.neora.catalog.integration.InventoryClient remoteInventory;
     private final JdbcTemplate jdbc;
     public CatalogAdminRepository(JdbcTemplate jdbc) { this.jdbc=jdbc; }
     private java.sql.Timestamp time(java.time.Instant value) {return value==null?null:java.sql.Timestamp.from(value);}
@@ -45,7 +46,7 @@ public class CatalogAdminRepository {
     public void archiveProduct(String id,boolean archive,String actor) {
         var rows=jdbc.queryForList("SELECT id,active FROM product.products WHERE id=? FOR UPDATE",id);if(rows.isEmpty()) throw new NotFoundException("Không tìm thấy sản phẩm");
         if(archive && Boolean.TRUE.equals(rows.getFirst().get("active"))) throw new ConflictException("Tắt mở bán trước khi chuyển sản phẩm vào thùng lưu trữ");
-        if(archive && jdbc.queryForObject("SELECT count(*) FROM inventory.inventory_reservations r JOIN inventory.inventory_variants v ON v.id=r.variant_id WHERE v.product_id=?",Long.class,id)>0) throw new ConflictException("Sản phẩm còn số lượng đang giữ cho đơn");
+        if(archive && remoteInventory.held(id)>0) throw new ConflictException("Sản phẩm còn số lượng đang giữ cho đơn");
         jdbc.update("UPDATE product.products SET active=false,deleted_at=CASE WHEN ? THEN COALESCE(deleted_at,CURRENT_TIMESTAMP) ELSE NULL END,updated_at=CURRENT_TIMESTAMP WHERE id=?",archive,id);
         AdminOperations.audit(jdbc,actor,archive?"PRODUCT_ARCHIVE":"PRODUCT_RESTORE",id);
     }

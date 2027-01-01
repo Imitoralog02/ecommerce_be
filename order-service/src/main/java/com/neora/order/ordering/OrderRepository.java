@@ -163,6 +163,7 @@ public class OrderRepository {
                 timestamp(order.inventoryClaimedUntil()), timestamp(order.cartClearedAt()),
                 order.trackingNumber(), order.estimatedDelivery(), timestamp(order.createdAt()), timestamp(order.updatedAt()),
                 order.couponCode(), order.inventoryClaimId());
+        if(com.neora.order.ordering.OrderPricing.online(order.paymentType())) jdbc.update("UPDATE ordering.orders SET payment_expires_at=created_at+interval '15 minutes' WHERE id=?",order.id());
         int position = 0;
         for (OrderItem item : order.items()) {
             jdbc.update("""
@@ -215,7 +216,7 @@ public class OrderRepository {
     public boolean confirmInventory(String id, String claimId, Instant now) {
         actor("SYSTEM","order-worker","INVENTORY_RESERVED");
         return jdbc.update("""
-                UPDATE ordering.orders SET inventory_state = 'RESERVED', status = 'CONFIRMED', updated_at = ?,
+                UPDATE ordering.orders SET inventory_state = 'RESERVED', status = CASE WHEN payment_type IN ('SEPAY','SEPAY_SANDBOX') THEN 'PENDING' ELSE 'CONFIRMED' END, updated_at = ?,
                     inventory_claimed_until = NULL, inventory_claim_id = NULL
                 WHERE id = ? AND inventory_state = 'PENDING' AND inventory_claim_id = ?
                 """, timestamp(now), id, claimId) == 1;
@@ -229,6 +230,10 @@ public class OrderRepository {
                     inventory_claimed_until = NULL, inventory_claim_id = NULL
                 WHERE id = ? AND inventory_state = 'PENDING' AND inventory_claim_id = ?
                 """, timestamp(now), id, claimId);
+    }
+
+    public java.time.Instant paymentDeadline(String id) {
+        return jdbc.queryForObject("SELECT payment_expires_at FROM ordering.orders WHERE id=?",(rs,row)->rs.getTimestamp(1)==null?null:rs.getTimestamp(1).toInstant(),id);
     }
 
     public void retryInventory(String id, String claimId) {

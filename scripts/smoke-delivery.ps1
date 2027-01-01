@@ -1,7 +1,7 @@
 param(
     [string]$BaseUrl = 'http://127.0.0.1:8280/api/v1',
     [ValidatePattern('^ecommerce_it_[a-z0-9_]+_auth$')][string]$AuthDatabase,
-    [ValidatePattern('^ecommerce_it_[a-z0-9_]+_catalog$')][string]$CatalogDatabase,
+    [ValidatePattern('^ecommerce_it_[a-z0-9_]+_(catalog|inventory)$')][string]$CatalogDatabase,
     [ValidateRange(1024, 65000)][int]$CatalogPort = 8282
 )
 
@@ -188,6 +188,7 @@ try {
     # Exercise maintenance APIs on a new product in this disposable database only.
     $denied=Invoke-WebRequest -Uri "$BaseUrl/admin/products" -Headers $customerHeaders -SkipHttpErrorCheck
     Assert-True ([int]$denied.StatusCode -eq 403) 'Customer accessed catalog administration.'
+    Invoke-Api POST '/admin/categories' @{name='Test';description='Disposable integration category';position=0;visible=$true} $operatorHeaders | Out-Null
     $draft=@{pieceNumber="IT-$suffix";title='Managed test product';brand='Integration';category='Test';
         subCategory='Test';price=100000;originalPrice=120000;composition='Cotton';description='Integration';
         sizes=@('M');colors=@(@{name='Black';code='#000000'});imageType='asset';imagePath='assets/test.jpg';

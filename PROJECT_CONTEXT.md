@@ -2,6 +2,813 @@
 
 Repository: D:\app\srcvscode\ecommerce_be
 
+## Latest completed task: four unchecked-warning fixes
+
+User requested fixing the4 remaining unchecked sites. Skill still absent at
+repository/home paths; supplied continuity followed directly. Preserved all
+preexisting extraction/SePay/deprecation edits. No agents, commit/push, live
+restart/deploy, provider request or main data/configuration change.
+
+Auth/Order tests now chain single-value thenReturn calls, avoiding generic
+varargs arrays. Catalog policy test uses a typed empty bean provider instead
+of a raw ObjectProvider mock. Inventory AdminInventoryController now persists
+AdjustmentResult(int available) through CreationRequests and returns the same
+Map<String,Integer> API shape. Existing {"available":N} JSON remains readable;
+no migration/shared CreationRequests API change or new warning suppression.
+Root compiler enables-Xlint:unchecked alongside deprecation; existing CI-Werror
+and Gradle--warning-mode=fail prevent recurrence. CI guide updated.
+
+Added2 PostgreSQL regressions to existing PostgresWarehouseTest: cached first
+result survives later stock changes without repeating adjustment; historical
+Map-shaped JSON replays without a second stock movement. Fresh isolated CI
+clean/check/bootJar PASS:366tests/83suites/0skip/fail, Checkstyle and9JARs;
+0unchecked/deprecation diagnostics;11helper tests passed. Removed stale prior
+root problems-report.html (Gradle emits no replacement when warnings disappear).
+
+Final9 live PID/create identities unchanged,allUP;.env hash unchanged.7 scoped
+existing source/doc changes;524 other baseline files unchanged before this
+handoff edit. CI containers/lock removed; no extra fixture source copies/JARs.
+Current validated artifacts remain in.ci-build, not deployed. Evidence selected
+by.local-runtime/unchecked-fixes/current.txt. No blocker or compiler warning
+follow-up from these two tasks. SePay merchant IPN acceptance remains separate.
+
+## Latest completed task: Java/Gradle deprecation cleanup
+
+User requested resolving Java/Gradle deprecated warnings first. Skill still
+absent at repository/home paths; supplied continuity followed. Preserved all
+preexisting extraction/SePay changes and live9 processes/config; no agents,
+commit/push, provider requests, DB migration or live deployment/restart.
+
+Diagnosed20 Java deprecation sites with fresh isolated compilation using lint
+and2 Gradle closure-listener warnings from the actual problems report. Verified
+cached Jackson3.1.5 source: asText delegates exactly to asString, including the
+default-value overload. Replaced calls in Chatbot/Order/Payment and related
+tests. Replaced deprecated HttpStatus.PAYLOAD_TOO_LARGE with CONTENT_TOO_LARGE
+in Catalog/Customer upload handling/tests, preserving HTTP413 and custom text.
+
+Replaced CI afterTest/afterSuite closures with typed TestListener, capturing
+project path during configuration. Root JavaCompile now uses-Xlint:deprecation;
+CI adds-Werror; CI runner uses--warning-mode=fail. docs/ci.md explains gates and
+corrects current9-JAR count.14 existing source/docs files changed within scope;
+517 other baseline files unchanged before this handoff edit. No suppression of
+deprecated diagnostics, dependency upgrade or API/business rule change.
+
+Fresh isolated CI clean/check/bootJar PASS:364tests/83suites/0skip/fail,
+Checkstyle,9JARs and0 Java/Gradle deprecation warnings.11 helper tests pass.
+Separate offline Gradle fixture applying the real CI script confirmed a normal
+test passes and skipped/zero-test suites fail with the exact expected guards;
+its intentional failed build is a successful negative test, not a CI failure.
+That build still reported unchecked notes at4 locations, now resolved by the
+latest task above. JVM CDS notices are not deprecations.
+
+All9 live PID/create identities unchanged and healthUP;.env hash unchanged.
+Validated JARs stay in.ci-build, not deployed. Owned diagnostic/fixture build
+caches removed; logs/minimal fixture recipe/aggregate evidence selected by
+.local-runtime/deprecation-fixes/current.txt. No blocker. SePay Production
+merchant IPN step remains separate pending work as documented below.
+
+## Latest completed task: backend verification after cleanup
+
+User requested checking backend for remaining errors after generated-file
+cleanup. Reconciled live9 services/Git/current handoff. clean-code-context is
+still absent at repository/home paths; direct supplied workflow followed.
+Preserved all pending source edits and Production SePay config; no agents,
+commit/push, main-service restart, real payment or main business API write.
+
+PASS: fresh isolated CI clean/check/bootJar,364JUnit tests/83suites,0skip/fail,
+Checkstyle and9JARs;11CI/manager helper tests;38PowerShell scripts parsed. CI
+PostgreSQL/Redis containers were disposable and removed by verified ownership.
+Main classes/resources/shared JARs were never rebuilt or replaced.
+
+PASS: MultiInstance integration with9 fixture services plus second Order on
+8280-8289; COD/cart/idempotency/promotions/Flash Sale/inventory/Kafka/delivery,
+password reset, maintenance and fake sandbox online-payment callbacks/expiry/
+refund review. Fixture database integrity/hardening checks all0. Removed7
+tracked test DBs, fixture Redis/Mailpit containers/processes and all9 temporary
+service bootJAR copies; fixture ports free. Validated .ci-build JARs/reports
+remain available for later use. Integration log retained, not old cleanup trash.
+
+Final:9 original live PID/create identities unchanged,allUP;.env hash unchanged;
+531source/untracked file hashes unchanged before this handoff edit; no runtime
+app-log errors observed. No application code fix was required. Remaining
+nonblocking compiler deprecated/unchecked and Gradle10 deprecation warnings;
+genuine Production SePay portal IPN sync/acceptance remains separate pending
+work below. Private aggregate/report selected by
+.local-runtime/post-cleanup-check/current.txt; verification.json records scope
+and limits. No blocker; no optional tests need repeating without new changes.
+
+## Latest completed task: generated test/build cleanup
+
+User requested removing test artifacts and junk files. Fresh inspection found
+9 live services, extensive preexisting source edits and active SePay Production
+JARs; preserved them rather than relying on historical stopped-service notes.
+clean-code-context remains absent at repository/home paths; supplied workflow
+followed directly. No agents, commit/push, service lifecycle or database action.
+
+Removed135 explicit targets/4576 generated files,3.767GiB: old disposable
+frontend build/.dart_tool,2 QA APKs,15 old integration log folders,8 obsolete
+manager fixtures, unused CI compilation outputs/local service bootJARs and old
+hs_err_pid30024.log. Validated absolute paths, Git tracking, filesystem links
+and live process references before deletion. Retained main classes/resources,
+shared runtime JARs, SePay release/config, release/rollback snapshots, original
+app/DB backups, backup/Flyway tools and latest CI reports/summary. Source tests
+and reusable smoke/test scripts are preserved, including existing user edits.
+
+Checks after deletion:531 preexisting source/untracked file hashes unchanged;
+1652 protected backup/runtime/tool file lengths/timestamps unchanged;.env hash
+unchanged;9 live PID/create identities unchanged and all healthUP;135 targets
+absent,zero deletion failures. Only subsequent source edits are this handoff
+and.gitignore JVM crash/heap-dump patterns. No build/test rerun to regenerate
+removed outputs. Private plan/deletion/preservation receipts selected by
+.local-runtime/cleanup/current.txt. No blocker. Build JARs again before a future
+release; pending SePay merchant portal setup below remains separate work.
+
+## ACTIVE: Backend Production enabled; LIVE portal IPN sync pending
+
+User explicitly requested diagnosing sepay=false and CONFIGURING real SePay while
+preserving data/wallet/coins. This NEW request authorized backend configuration
+and reload; supersedes older waiting-for-ready notes below. No real-money charge,
+merchant order, fake paid callback, application reset or bank login authorized.
+No agents/commit/push. clean-code-context skill absent, supplied continuity used.
+
+Cause verified in current source/env/runtime: Production IPN secret equaled
+historic sandbox IPN secret and was URL-shaped. configured(PRODUCTION) correctly
+rejected equal realm keys. Enabled flag, environment, merchant and live-key prefix
+were already correct; current env had no change vs running snapshot. Fresh live
+API read for random nonexistent invoice: invalidBasic401/configuredBasic404;
+publicGateway200. Merchant secret and all shared credentials preserved.
+
+Configured ONLY SEPAY_PRODUCTION_IPN_SECRET in ignored.env with fresh random
+64hex/32bytes, independent of sandbox and merchant. Never print key or put into
+Git/chat. Existing.env/runtime/evidence backed up privately before modification.
+Ran guarded check-config/preflight/restart-payment on SAME immutable tested JAR.
+Payment now38028 (was28564); Order12888 and other7 original processes unchanged.
+Old manager remains STALE; do not use it for these bootRun/JAR processes.
+
+Verified all9UP; Payment8088/Gateway8080/publicGateway all return codtrue,
+sepaytrue/sepaySandboxfalse/sepayEnvironmentProduction. Public wrong IPN key401;
+configured LIVE and historic sandbox keys + EMPTY body400; proves forwarding/
+auth only, not receipt of a real provider paid callback. Financial row counts
+unchanged:14COD,3historicSandbox attempts,0Production attempts,0realm mismatch.
+Source/migration versions unchanged; no DB migration/build/seed/reset performed.
+
+Preservation evidence (frontend ignored directory, not backend old evidence):
+D:/app/admin/AndroidStudioProject/ecommerce_fe/.dart_tool/sepay-live-enable/
+7732a404-e3ac-4c0b-94f3-964bc17edffc
+- Fresh7DB+Redis backup b20270101174903934-dada5500 under database-backup;
+  restore-verified with owned scratch resources, no email/schedule/old retention.
+-87tables/1697originalrows +17Redis carts compared. All original rows unchanged
+  EXCEPT2payment.attempts.next_check_at values updated by normal scheduled query.
+  Restored Payment backup in owned no-network Postgres container, compared all6
+  business tables/37rows excluding ONLY next_check_at (environment INCLUDED):
+  all financial/business columns unchanged. Owned audit container removed by
+  exact ID/name/label. No original carts changed.
+- Normal Android app untouched: same package/UID/install and ALL persistent bytes
+  exact across this task; ALL3wallet/coin/history blobs exact. No app restart,
+  clear/uninstall/logout or token reads/restoration. App already has Production UI.
+- configuration-result.json, connection-before.json, activation-verification.json,
+  financial-preservation.json, app-preservation-result.json; private snapshots.
+Canonical runtime metadata payment-production-process.json updated; overwritten
+old staging/log/evidence files preserved as historical-* in fresh evidence run.
+
+REMAINING REQUIRED MERCHANT STEP: New server IPN secret must be saved on SePay
+LIVE portal Cổng thanh toán > Cấu hình > IPN, auth SECRET_KEY, same value as
+SEPAY_PRODUCTION_IPN_SECRET from local.env, callback current public origin +
+/api/v1/payments/sepay/ipn. This portal update NOT performed/verified yet.
+Backend sepaytrue is local configuration readiness, not merchant IPN acceptance.
+Do not declare full live paid acceptance until genuine SePay deliveryHTTP200,
+CAPTURED/APPROVED with matching amount/invoice/VND, PaymentSUCCEEDED and
+OrderCONFIRMED. User must personally authenticate and confirm any real payment.
+Do not create a real transaction just to test without agreed amount/authorization.
+Safe browser path: dedicated IAB my.sepay.vn tab and manual login/config takeover.
+Prior native Chrome rejection remains: do not inspect/retry unrelated Chrome tabs.
+
+## Historical: Production deployment waiting for independent LIVE IPN key
+
+User authorized applying Production SePay config/checks while preserving COD/data.
+Current blocker: LIVE IPN key equals original sandbox IPN key. User removed3 old
+sandbox env vars, initial preflight compared against missing.env key and missed
+collision; post-startup configured() correctly kept online unavailable. Corrected
+private check-config to compare retained runtime legacy key. Restored ONLY missing
+SEPAY_MERCHANT_ID/SECRET_KEY/IPN_SECRET to.env, same old values, for history.
+Production values unchanged. Told user; async asked to generate NEW random key and
+set BOTH SEPAY_PRODUCTION_IPN_SECRET in.env and LIVE portal. User replied "Tôi sẽ
+đổi key IPN Production và báo khi xong". NO actual ready reply yet. Do not relax
+key separation, change portal credentials yourself, print secrets or create/pay
+real order. COD remains available. .env mode saved enabledtrue/environmentProduction.
+
+DEPLOYED: OrderV10/PaymentV2 applied successfully using Flyway; no clean/repair,
+no applied SQL rewritten. Tested immutable Order/Payment JARs in
+.local-runtime/sepay-production/release, SHA256/source migration manifest there.
+Full CI364tests/83suites/0skips/failures/9JARs passed, then focused Order/Payment
+rerun passed including Production delivery with no COD collection. No new main
+source changes after tested build; normal bootRun output still old until rebuild.
+
+CURRENT RUNTIME: user9bootRun originals replaced ONLY2 exact guarded processes.
+Order12888/Payment28564 now tested immutable JARs, original JVM flags/shared env.
+Other7 unchanged:gateway41528/auth17516/catalog19596/cart35712/notification19420/
+customer40160/inventory31932. ALL9UP. Frozen old manager state is STALE, do not use
+manager start/stop to control these foreign processes. No frontend/emulator/session
+restart or edits. New metadata order-/payment-production-process.json; original
+processes live-processes.private.json in task directory (has private full commands).
+
+EVIDENCE .local-runtime/sepay-production:
+- activation-preflight.json:liveMerchant auth verified using read-only random
+  invoice, validBasic404 vs invalidBasic401; publicGateway200. No provider order.
+- before backup b20270101171244050-9b12a138 and AFTER backup
+  b20270101172420173-f5f99990 both7DB+Redis fully restore-verified at
+  .local-runtime/inventory-payment-20261231-8f0e1c24/after-backup. JSONresults saved.
+- Immediately after migrations, before restarting:ALL1694 original rows in87tables
+  unchanged excluding only new environment field, ALL17carts unchanged (tooloutput).
+  Runtime recheck activation-preservation.json now shows2attempt rows changed due
+  to next_check_at scheduler metadata; original carts still unchanged. To resolve,
+  restored prebackup Payment SQL into owned NO-NETWORK Postgres container and
+  compared6business tables/37rows excluding only newenvironment and next_check_at:
+  ALLfinancial data unchanged (financial-preservation.json). Owned audit container
+  removed with exact ID/name/label guards. No seeds/account/data/stock reset.
+- migration-validation.json:ALL7DB source/checksums match,0pending/failed,50total:
+  auth10/catalog13/order10/customer9/notification5/inventory1/payment2. ERD refreshed.
+- activation-integrity.log:all orphan/stock/hold/quota/promotion counters0;
+  ledger/closedBatchHolds/payments0.
+- activation-verification.json finalpending audit:ALL9UP; localPayment/Gateway/
+  publicGateway codtrue,sepayfalse,sandboxfalse,environmentProduction.14CODcollections,
+  3historicSandbox attempts,0Production attempts,0realm mismatch. EmptyinvalidIPN401,
+  historicSandboxkey emptybody400, no financial row counts changed. REAL PAID IPN
+  NOT verified; no real-money charge attempted.2oldpendingSandboxattempts expired;
+  Order0pendingOnline,0pendingInventory. Historical sandbox query still configured.
+
+NEXT after user explicitly reports NEW IPNkey ready:
+1. Run check-config.mjs (all3ready; compares legacy fallback). Preserve first
+   dotenv-before.private.json and environment-production.private.json under distinct
+   private filenames before preflight overwrites them; do not overwrite evidence.
+2. Run preflight.mjs to validate live API/read-only and restage latest.env + legacy
+   credentials while preserving shared snapshot. It writes new private environment
+   and dotenv-before hash. It does NOT restart/change live config or create orders.
+3. Run restart-payment.mjs (guards exact current identity):restart ONLY Payment28564
+   with same immutable tested artifact/new env; Order12888 and other7 stay intact.
+4. Run verify-activation.mjs WITHOUT --pending-ipn-key:require codtrue/sepaytrue/
+   sandboxfalse/environmentProduction on3surfaces, correctLIVE and historicSandbox
+   IPN emptybody400,wrong401. No fabricated successful payload/main checkout.
+5. Refresh preservation/health and afterbackup if needed; update this context and
+   final user status honestly. Genuine Production paid IPN remains untested until
+   customer explicitly completes an agreed real-money transaction. For callback
+   settings/log inspection, user portal authentication is needed; old IAB takeover
+   pending is historical. No new browser actions in this Production task.
+
+All helpers/private logs/env/dumps under ignored.local-runtime; never print them.
+No agents/commits/push. clean-code-context skill absent at both expected paths;
+follow supplied workflow directly. Preserve extensive unrelated dirty changes.
+## SePay sandbox activated and provider-tested — portal IPN login pending
+User explicitly reported SEPAY_* ready and authorized applying Payment config +
+real sandbox test. Actual values were in .env.example, not.env, enabledfalse.
+Moved ONLY5SePay vars into ignored.env, settrue as requested, cleared credential
+fields in example; other.env settings unchanged. Never print any secret.
+All evidence/private snapshots/helpers:
+.local-runtime/sepay-activation/4760a799-25e8-4589-8402-eefd368250be
+(current.json points there; acceptance-report.json summarizes evidence).
+
+CURRENT RUNTIME: user's9bootRun Java processes, not old manager! Historical
+canonical manager state is stale/supervisor absent; do NOT start/stop manager to
+manage these foreign bootRun PIDs. Original8 identities preserved: gateway41528,
+auth17516,catalog19596,cart35712,order23720,notification19420,customer40160,
+inventory31932. Old Payment37984 specifically identified/stopped; initial own
+hidden Gradle launcher blocked(no output), only own launcher/client stopped.
+Replayed EXACT old Java executable+classpath+JVM args with new private Payment
+snapshot; new Payment39204, all9UP, CODtrue/SePaytrue. No rebuild/migration,
+other8PIDs/shared secrets/Customer config unchanged. Frozen rollback env and exact
+process metadata saved. On future normal Payment bootRun, updated.env loads.
+Docs/inventory-payment.md clarifies actual.env vs template and startup modes.
+No agents/commit/push/frontend/emulator or unrelated service restart performed.
+
+BACKUP/data safety:
+Before test canonical7DB+Redis backup b20270101072445982-516e5cce; after test
+b20270101073835509-8a3b1825, prior after-backup root, both fully restore-verified.
+Captured per-original-row MD5 multisets across87tables before test. After cleanup,
+ALL1644 original rows still present unchanged (no differences). Redis original
+16customer carts compared against before-test RDB in own isolated no-network
+Redis container, all hashes unchanged; own temp container removed with label/ID
+checks. Selected stock available/held returned EXACTLY to original. General
+integrity/hardening all0. No edits to existing customers/sessions/wallets.
+
+REAL sandbox provider acceptance (no real money):
+- Publicbase https://blessed-budapest-springer-eternal.trycloudflare.com alive200.
+- Merchant TEST Basic credentials accepted; signed app checkout form accepted by
+  pay-sandbox.sepay.vn. Public form contains no merchant/IPN secret; samecheckout
+  key returns sameattempt. Public wrongIPNkey401; correctkey+emptybody400 proves
+  key forwarded/authenticates without sending fake successful paidnotification.
+- One NEW explicitly labeled account (test-session.private.json, secrets private),
+  classified in Order.reporting.test_accounts, reason sandbox acceptance.
+  Exactly one online order
+  ord_0070662b1f5bcfbadccd99b19059d3c40ad0b6f1cae4a11d2e10349bb370ba00
+  invoice pay_519c562b7c794f22bcd7051f714d7115; amount249000VND;
+  attempt519c562b-7c79-4f22-bcd7-051f714d7115.
+- IAB2 tab1 opened app.checkoutUrl, submitted form, page visibly TEST sandbox;
+  selected BANK_TRANSFER/fakeACMEBank and clicked "Giả lập thanh toán". Page
+  success and redirect succeeded. Official API confirms CAPTURED249000VND with
+  APPROVED/PAYMENT. Tab1 markedDeliverable at public return/success.
+- HOWEVER no real HTTP IPN came to backend. At07:35:46Z normal scheduled provider
+  query reconciliation recovered it, creating1receipt/1paymentoutbox event.
+  PaymentSUCCEEDED; OrderCONFIRMED via Kafka. This is QUERY fallback success,
+  NOT direct HTTP IPN acceptance. No fake ORDER_PAID was submitted by assistant.
+- Then canceled ONLY own testorder via its customer API; CANCELLED/RELEASED,
+  stock restored; one REVIEW_REQUIRED refund record (sandboxbanktransfer, never
+  claim bank money returned). Retain real sandbox receipt/audit/test tag.
+  Cleared only own testcart and logged out ONLY synthetic refreshtoken204.
+
+REMAINING: inspect actual sandbox merchant Cổng thanh toán > Cấu hình > IPN and
+IPN delivery logs; check enabled/correct same URL/authSECRET_KEY. Need user portal
+login to inspect; do not ask password/OTP in chat or invent config changes.
+After login, replay SePay's OWN IPN for this invoice if available (not fabricated
+callback), verify logHTTP200 and tunnel+backend delivery/dedup. If credential must
+be changed in browser, user must handle that credential action. Existing receipt
+from reconciliation means count stays1 on replay, so use actual portal delivery
+log/time/HTTP200 to establish directIPN. Existing order already cancelled/stock
+released; replay must not re-confirm or reserve again. No need a second testorder
+unless a new concrete test requires it; reuse explicit testaccount if necessary.
+
+AUTOMATIC REVIEW / BROWSER BLOCKER:
+IAB my.sepay.vn requires login; its temp login tab2 was CLOSED. IAB2 tab1 result
+still deliverable. NativeChrome window132982 is YouTube, not SePay. Read skill
+computer-use (entireSKILL/guidance/confirmations) and used Sky once to inspect;
+fullAX returned unrelated YouTube. Auto-review REJECTED subsequent Ctrl+T because
+Chrome action could read unrelated private content outside authorization.
+Do NOT retry/bypass that rejection via other UI/cookies/files/protocol. Told user
+clearly why. Safe alternative: dedicated IAB SePay tab + manual authentication.
+
+NEXT TURN/HANDOFF:
+Independent work complete; final integrity report saved final-integrity.log.
+Create visible IAB2 tab https://my.sepay.vn, inspect login, markHandoff and
+requestUserTakeover(authentication), then END TURN (no completion commentary
+once takeover requested). User logs in and says done; resume portal inspection
+in that same tab. Final self-contained: Paymentenabled, sandboxCAPTURED and
+queryCONFIRMED, testcleanup/data preserved, directIPN stillpending userlogin.
+Include short separate last paragraph explaining automatic review's Chrome
+rejection per developer, without implying credentials/configactivation failed.
+## Latest read-only live database extraction audit
+
+User requested verification of running Inventory/Payment databases against the
+current backend. No migration, business writes, service restart, seed, deletion,
+provider transaction, commit or push performed. Used supplied continuity workflow;
+clean-code-context skill remains absent at both expected locations.
+
+Live audit observed 2026-12-31T12:44Z: main seven PostgreSQL DBs present,
+container healthy; all nine managed services health UP. Inventory/Payment startup
+logs confirm separate ecommerce_inventory/ecommerce_payment on port5433.
+48 applied SQL migration checksums across all seven DBs match current source;
+zero pending/failed/missing migrations. Catalog has no old inventory tables.
+Inventory18business tables/114columns and Payment6business tables/59columns
+match checked-in ERDs including types and PK/FK membership (plus Flyway each).
+
+Inventory: 2warehouses,141variants,2806available,1held,14batches,
+176stock ledger rows,170warehouse ledger rows. Warehouse totals/ledger/holds,
+batch/order references and state agree. All five catalog_ref full-row hashes
+match Catalog (34products,118sizes,41colors,3campaigns,7offers).
+Payment:14contexts/14COD, matching Order receipt projection and immutable payment
+terms;2COLLECTED,1NOT_COLLECTED,11VOID. Orders2DELIVERED,1CONFIRMED,11CANCELLED.
+No attempts/webhook/refunds/outbox/online projections yet; live online provider
+transaction is still unverified and not attempted here. All existing general
+integrity/hardening checks and16additional extraction checks returned zero.
+Cross-database reads were sequential, read-only; no global transaction snapshot.
+
+Local evidence/helpers: .local-runtime/database-extraction-audit/{audit.mjs,
+schema.mjs,report.json}; report stores metadata/counts/checks only, no customer
+rows or credentials. Existing unrelated dirty files preserved. Additional old
+e2e/test databases observed, not audited as main and not modified or removed.
+Next: no database split/repair needed based on this audit; merchant sandbox
+activation still requires user's private configuration/readiness as below.
+
+## Inventory + Payment extraction deployed; live SePay test pending credentials
+User authorized backup/Flyway/data-preserving extraction and selected SePay
+sandbox. User will configure SEPAY_* in .env and report ready; NO ready message
+received. Runtime SePay is disabled. Do not read/print merchant/IPN secrets or
+claim a real provider transaction passed. No agents/commit/push/frontend/emulator
+or account/session/cart/wallet reset authorized. clean-code-context absent at
+both expected skill paths; follow supplied workflow directly.
+
+Evidence root .local-runtime/inventory-payment-20261231-8f0e1c24.
+MAIN CUTOVER COMPLETED successfully. New main DBs ecommerce_inventory/payment
+owned OIDs/tags in .local-runtime/service-handoff/
+b0346a585d15452194bcf6c31117a976/databases.json; verification.json complete.
+All64 original business tables were compared on EVERY original column/row after
+copy+source cleanup, before workers started: DATA PRESERVATION PASSED. All16
+existing Redis key/value hashes identical. Source baseline had34 products (not8
+in old historical docs);33 active,1draft. Do not delete records to match old8.
+main-api-acceptance.json confirms33 visible, availability success, CODtrue,
+sepaySandboxfalse. No demo data added to main. Existing secrets unchanged.
+
+DEPLOYED release r20261231122050541-4fa20cf957ec, all9 health UP8080..8088.
+Active manager .local-runtime/inventory-payment-20261231-8f0e1c24/managed;
+canonical .local-runtime/active-dev-services.json now points there with owner.
+Default scripts/dev-services.ps1 status works. Both old manager directories
+(.local-runtime/profile-rollout/f6e287d48d5a49c08638e193b34fa390/managed and
+.local-runtime/dev-services) are retired.json guarded after proving their saved
+JVMs/supervisors no longer existed. Never start old7 against new schemas.
+New base environment copied original profile frozen snapshot (same shared
+JWT/internal/DB/auth values). Customer override copied default manager's
+config.chatbotEnvironment exact hash; only GEMINI_MODEL differed. New hashed
+per-service frozen customer config validated before every launch. .env untouched.
+
+BACKUPS AND EXPORTS DONE:
+- Original5+Redis backup b20261231103734814-b47094f3 verified before edits.
+- Final pre-cutover5+Redis b20261231120847933-24a8b4fc, before-backup root.
+- New7+Redis backup b20261231121522390-34905c97, after-backup root, full restore
+  verified on creation AND independent Verify success
+  b20261231121714425-c8cf4aee. Exact source/schema/table/sequence hashes checked.
+- D:\PostgreSQL7full SQL + database-manifest.json now equal canonical7backup.
+  Before overwrite6old files SHA256-archived into existing history-20261216.zip
+  /pre-inventory-payment-20261231/. README.txt updated. No extra loose old dumps.
+- docs/erd/{auth,catalog,customer,order,notification,inventory,payment}.md rebuilt
+  from actual7schemas. Main currently80business tables+7Flyway=87physical.
+- Automatic backup scheduling/config unchanged; scripts discover7, historical5
+  backups still verify/restore. All43 previously applied migration hashes intact.
+
+TESTS:
+- FINAL CI6 success355tests/81suites/0skips/0fail/9JARs, isolated PG+Redis;
+  .ci-build/summary.json. Counts dropped382->355 because duplicate Catalog stock
+  tests removed/moved to real owner, plus proxy encoding regression added.
+- FINAL E2E10 PASSED all9services7temporaryDB, privateRedis/Mailpit, uniqueKafka
+  notification/payment groups/topics. COD/admin product+warehouse/sale/coupon,
+  auth/reset, online signed form/authenticated duplicateIPN/Kafka confirmation,
+  paid-cancel REVIEW_REQUIRED, expiry release/unpaid cart preservation, delivery
+  notices, all integrity0. All own fixture DBs/containers/JVMs cleaned.
+- Manager9 lifecycle13cases +7unit (6original+new frozen-config regression) pass,
+  CIcore4 pass. Per-service config test checks hash/traversal; actual main launch
+  proves customer snapshot. PowerShell wrapper parameter concatenation bug fixed
+  after initial release error; release/start/status via wrapper now all succeed.
+- Backup7test12scenarios pass; legacy5 Verify pass; Rehearsal4 fullcopy+contract
+  pass at .local-runtime/service-handoff/d9e61c33fce04364888a4e8a3c20a974.
+- FINAL read-only acceptance session9876 PASSED after9start.
+  It recorded public API proof, TestDatabaseIntegrity0, then64 old-column rows compare
+  and Redis original16 values compare (current16 keys). Collected successfully;
+  live-preservation-after.json saved. Do NOT
+  overwrite source if natural worker activity makes snapshot differ; investigate.
+
+ARCHITECTURE AND CLEANUP:
+9Java services/7DB; Cart Redis; Catalog owns product/campaign/storefront. Inventory
+owns whole stock+warehouse ledger+allocations/holds atomic transaction. catalog_ref
+is rebuildable API-fed projection; compensation release/finalize/confirm skip
+Catalog refresh. Source CatalogV12 fencing receipt+V13 contract verifies source
+fullrow proofs before dropping source inventory schema+allocation/hold tables.
+OrderV9 adds online deadline/projection/inbox; original COD remains verified read
+projection for delivery/reports. InventoryV1/PaymentV1 applied; never edit any
+now-applied SQL. Payment owns COD/provider attempts/IPN/refund-review/outbox.
+15min unpaid deadline; amount from Order; signed TEST checkout, separate IPNkey,
+provider query reconciliation; no fake successful bank refunds. Real provider test
+and app online button not done; backend endpoint documented, Flutter untouched.
+
+Catalog duplicate JDBC writers/warehouse classes/seeder/remote subclasses REMOVED
+from src/main; lean InventoryService/Repository/AllocationRepository proxies only.
+Warehouse/stocksearch/matrix tests now in Inventory. Only one legacy InventoryRepo
+in src/test retained for historicalV10->V11 and rejection-of-unsafe-contract tests.
+No production fallback to old SQL. All compatibility API paths/DTOs retained.
+FlashSale quota initializes only after committed Catalog references (avoids
+uncommitted cross-DB FK failure). Vietnamese query proxy encoding fixed/tested.
+Tools registry config/services.json; split-inventory-payment.ps1 Rehearse/Cutover;
+flyway-tools.ps1+ServiceFlyway.java apply withoutHTTP/workers; prepare-extracted-
+runtime.mjs prepares a new frozen manager, no secret logging. Canonical pointer
+and retired-manager guards implemented. Source and dump readability documented;
+standalone functions deferred safely after tables if no default/view dependency.
+README,docs/database/manager/automatic-backup/inventory-payment and7ERDs updated.
+
+FINAL CHECKS COMPLETE:
+- Main read-only acceptance:33active products match34original total, availability
+  and Payment.methods good; CODtrue/SePayfalse. All64old-column table hashes and
+  original16Redis values still match AFTER9services started; all integrity0.
+- PowerShell20files parsed, Node core/CI11tests pass, git diff --check clean,
+  all43 historical migration SHA256 unchanged, D:\PostgreSQL7SQLhashes match.
+- Obsolete6private generation helpers and old Catalog source copies archived into
+  implementation-archive.zip with per-entry SHA256 before removal. Live runtime,
+  backups, evidence, original unrelated dirty docs/crash-log untouched.
+- User may now use default scripts/dev-services.ps1 status/start/stop. Do not
+  restart old retired managers. No commit/push performed.
+
+ONLY OUTSTANDING: user must report private SEPAY_* configuration/public HTTPS
+callback ready before activating/testing a real sandbox merchant transaction.
+Prepare an owned frozen Payment-only environment from whitelist when ready,
+retain all current shared secrets/Customer override, use manager-safe rollout.
+Do not assume editing .env updates existing JVMs. Backend simulated online flow
+is tested; Flutter online checkout button was outside this backend task.
+## Publication completed: backup readiness fix and Windows CI
+
+Latest user authorized scoped backend commit/push plus hosted CI verification/
+fixes, preserving data/wallets/coins/login. No agents; clean-code-context absent,
+supplied continuity rules followed. No backup Run/Verify,schedule re-registration,
+Docker/service restart,app action or emulator start in this publication task.
+
+Published exact8paths as 96485b74713ebb369e83a9d80654fc659f980b51: backup.ps1,Core/Runtime/Readiness
+modules,test-backup/test-backup-readiness,automatic-backup guide and CI workflow.
+Windows-2025 job adds PowerShell syntax and isolated readiness tests; no engine,
+DB or real scheduled task needed. GitHub Backend CI52800234155 SUCCESS,
+both Windows backup readiness and backend jobs success. Actual logs7readiness
+scenarios and332Java tests/75suites/0skip/fail plus Checkstyle/7JAR; helper/SMTP,
+artifact uploads and owned CI cleanup pass. No follow-up fix needed. Full12case
+Windows restore/scheduler suite and real recovery Run/Verify remain previous
+task evidence, not falsely claimed as hosted Windows tests.
+
+Evidence .local-runtime/backup-publication/current.txt owner
+e7a7994617f548dc977f1fa258908e0d: plan/hashes,commit/push,runs/jobs/logs,CI
+completion and final/preservation receipts. HEAD and remote main match commit;
+index empty. README,roadmap,next-priorities,crash log kept byte-identical/local;
+PROJECT_CONTEXT remains local continuity outside feature commit. Private config,
+backup dumps,snapshots,credentials and runtime evidence never staged.
+
+Live observation: no ADB device or emulator/qemu process at task entry. Kept
+emulators OFF; no direct app/session UI/VM probe. Hashed33protected AVD data,
+encryption keys,config and saved snapshot files (23.23GiB) before/after; all
+bytes unchanged, preserving wallet/login storage at rest.68main business tables,
+Redis carts,all original server sessions,7main process identities/health,.env
+and Flutter APK artifacts unchanged. Actual automatic backup config/schedule/
+status/alert/delivery/task XML unchanged. Natural session changes recorded in
+preservation.json; never restore stale tokens. No new local restore/QA resources
+created. Previous readiness test temp child/files cleaned by runner.
+
+Next: canonical active-manager command routing,then account notification
+preferences/catalog paging. Backup schedule fix already live from prior task;
+publication does not deploy new backend JAR or reinstall app. Offsite/SMTP
+recipient and user email verification remain deferred/separate work.
+
+## Completed: automatic backup readiness and scheduled recovery
+
+User authorized schedule/Docker connection fix, temporary restore verification,
+owned cleanup, preserving main app/data/wallets/coins/login. No agents or new
+commit/push. clean-code-context absent; supplied continuity rules followed.
+Root cause: scheduled Run reached absent Docker Desktop Linux engine pipe;
+existing task also used a versioned Codex runtime PowerShell path. No main
+service/Docker restart or normal app action performed to reproduce the outage.
+
+Changed scripts/backup/Backup.Readiness.psm1 (new bounded CLI probe/engine wait,
+optional once-only pinned Desktop launch), Backup.Runtime.psm1 preflight,
+Backup.Core.psm1 validated optional config, backup.ps1 stable scheduler runtime
+and owned executable migration. Existing configuration still supported. No
+engine kill/restart/Compose up/global autostart setting changes. Engine was
+healthy for actual run; cold-start/hang failure paths tested by isolated fixtures.
+Added scripts/test-backup-readiness.ps1 (7scenarios pass); full test-backup.ps1
+12scenarios pass, enhanced stable scheduler/idempotence/foreign action guards.
+
+Automatic root config now wait300sec (max10sec/probe) plus pinned Desktop exe.
+Actual NEORA-Backup-1d17a1f2e486 task updated to installed PowerShell7; kept02:00,
+14versions,Interactive Limited user,logon5min,IgnoreNew,retry3x15min. Triggered
+actual task through Start-ScheduledTask, LastTaskResult0, new snapshot
+b20261230170357506-332d2bc2 published with5DB+Redis restore checks; old unresolved alert
+resolved ONLY by successful Run. Independent Verify restored that same snapshot
+again to temporary5DB+Redis and passed. Task Ready, next02:00. Docker Desktop
+still requires the logged-in Windows user; no claim about backup after logoff.
+
+Evidence .local-runtime/backup-recovery/current.txt owner
+0c0d7cef27144422a3aa390dcd7460c3: before/after data/session/runtime baselines,
+task XML/config/status snapshots,readiness/regression logs,scheduled-run and
+final.json. Fixture DBs,Redis containers,task/files and automatic pending cleared;
+verified backup versions and private diagnostic receipts intentionally retained.
+All68business tables,Redis carts,original sessions,normal app UID/install/all
+persistent files/wallets,7main process/health,.env and canonical Flutter APKs
+unchanged; no session refresh/new rows during this task. Unrelated README/
+roadmap/crash edits kept. No new hosted CI or commit/push in this task.
+
+Guide docs/automatic-backup.md updated; roadmap points to recovery completion.
+Next suggested work: canonical active-manager command routing, then account
+notification preferences/catalog paging. Real offsite/email recipient remains
+disabled/pending; user email verification/OTP still deferred. No recovery blocker.
+
+## Latest audit: next priorities after profile rollout
+
+User requested review/prioritized remaining work, not implementation/deploy.
+Read backend/Flutter/admin source,Git,handoffs and private backup status only.
+No tests,new hosted CI query,app/UI actions,API writes,session mutation or
+process/container/schedule changes in this audit. No agents; skill absent at
+required paths, supplied continuity workflow followed. Source heads remain
+backend6b2c5b5,Flutterb41e002,admin018faca. Admin worktree clean; backend prior
+README/roadmap/crash/handoff edits and Flutter handoff preserved.
+
+Important new finding: automatic backup latest Run failed2026-12-30T03:59:45Z,
+alert unresolved; private log shows Docker Desktop Linux engine pipe unavailable.
+Previous automatic success2026-12-29T04:13:20Z. Separate verified pre-rollout
+backup succeeded2026-12-30T16:13:41Z; does not clear automatic failure. Do not
+claim schedule recovered or clear alert without actual successful recovery run.
+Offsite/email delivery flags currently false. No credentials disclosed.
+
+Current list docs/next-priorities.md, linked as superseding roadmap top.
+Recommend1scheduled-backup recovery,2canonical active-manager routing/parameter
+forwarding (current task wrapper works,default state stopped),3account-owned
+notification preferences with real effect (local shared flags only),4bounded
+catalog paging/filter/sort (Flutter still reads every100-item page). Then
+portable nativeCI,real staging/release,offsite recipient,observability,account
+lifecycle,deviceUX,contracts and optional wallet ledger/external integrations.
+Do not re-list completed profile/admin mock cleanup/checkout/P1/local upgrade
+as missing. Email verification/OTP remains explicitly deferred. Next action
+requires user's selected scope; no permission inferred from this saved list.
+
+## Rollout completed: profile backend and normal app updated
+
+Latest user explicitly authorized backend-first then same-package/key normal
+app update plus profile tests while preserving data/wallets/coins/current login.
+This supersedes old no-deployment/bootRun/stopped notes. No agents;
+clean-code-context absent, supplied continuity rules followed directly.
+Backend6b2c5b5 now ACTIVE as7 exact CI JARs from successful run52785068984,
+artifact18256425573 with verified GitHub SHA256. All8080-8086 healthUP and
+public products200. Auth V10 applied successfully (9→10 migrations), new nullable
+birthday/gender constraints; original account/security/password fields unchanged.
+
+Active supervisor state is THIS TASK's managed directory, NOT the stopped old
+default .local-runtime/dev-services state. Use task manage.ps1 wrapper for
+status/start/stop/restart/logs; it invokes canonical manager.mjs directly with
+explicit --state/--env-file (the existing PowerShell facade rejected argument
+forwarding in this shell). Current release r20261230162748387-f16970bc5e9f.
+Frozen runtime.env is original dotenv plus per-JVM256MiB SerialGC tuning;
+original .env byte-identical. Existing app token verifies against same signing
+key and new /me200. Old7 bootRun JVMs were stopped only by exact PID/create/
+executable/command/port guards. No destructive schema/database/token rollback.
+Old compiled classpath kept for reviewed code fallback; do not bypass migration
+hash guards with automatic pre-V10 rollback. Default old manager remains stopped.
+
+Dependent normal Flutterb41e002 installed-r with same debug certificate/package/
+UID10213/first-install time. Cold restart restored same account without login;
+birthday/gender state matches live backend. Separate native QA form A/B saves,
+switching,other-client read and actual restart passed twice with this CI build.
+Evidence pointer backend .local-runtime/profile-rollout/current.txt owner
+f6e287d48d5a49c08638e193b34fa390. final.json, backend-verification.json,
+normal-result.json, normal-cold-restart.json, native-result.json and cleanup.json.
+Original sessions retained with valid active refresh successor; natural original
+consumptions=1,new rows=3. Never restore
+tokens from old data tar.3wallet JSON blobs/cash/coins/transaction histories and
+all original preferences/viewed identity/order unchanged.68business tables'
+original data preserved (Auth user projection excludes only new null columns;
+9old Flyway rows exact, V10 added once). No main profile writes during QA.
+Owned QA Node/7JVMs/3containers/ports,private Gradle daemon/source/build/JAR
+copies/QA APK/credentials cleaned. Main managed release/env/logs, before5DB+
+Redis verified backup, original APK/app tar and rollback classpath357files kept
+private. No secrets/logs/backups committed or pushed. README/roadmap/crash log
+and canonical Flutter build artifacts preserved. No new source commit/push.
+
+Next: no dev-rollout blocker. Existing backup offsite real storage/SMTP delivery,
+notification preference sync and real wallet backend remain separate tasks.
+
+## Publication completed: account profile synchronization
+
+User authorized backend/Flutter feature commit/push and exact-SHA CI fixes,
+preserving main data/wallets/coins/login. No runtime migration/restart/app
+installation or agents. clean-code-context absent; continuity rules followed.
+Backend feature/test/profile guide11paths committed/pushed to main as
+6b2c5b54c558cea5cd803d5ed98adbe895504256. Remote ref verified. Backend CI
+52785068984 success:332tests/75suites/0skip/fail, Checkstyle,7JAR, helper and
+loopback SMTP tests, artifact upload and owned container cleanup all successful.
+Frontend dependent feature8d8dd8c plus format-only fixb41e002 also published;
+final Flutter CI52786740253 success (483tests/analyze/9guards/APK). Initial
+frontend format failure was fixed, not ignored. No workflow config changed.
+
+Source/excluded hashes checked. Existing README,roadmap and crash log unchanged
+and unpublished; PROJECT_CONTEXT kept as local continuity outside feature commit.
+No credentials/private logs/APKs/snapshots in commit. Evidence pointer
+.local-runtime/profile-publication/current.txt owner0a135c1d2f48412c980310d7d7103452:
+plan,commit/push,runs/jobs/logs,initial failure/fix,final/preservation receipts.
+Normal app/install/local files/wallets/coins,68business tables/cart/all original
+sessions,7main processes/health,.env and existing Flutter APKs preserved before/
+after publication. Exact natural refresh counts in preservation.json. Native
+A/B/restart acceptance is prior local evidence; no new app QA or normal install.
+No new disposable stack/build created locally. Hosted runs finished successfully.
+
+Next: deploy Auth V10 before Flutter when user requests rollout. Main runtime
+and database remain pre-feature; no blocker for source publication. SMTP/OTP,
+notification preferences and wallet backend are separate tasks.
+
+## Current task completed: account-owned birthday/gender profile synchronization
+
+Scope: backend plus Flutter source and isolated QA A/B/restart acceptance.
+No normal APK installation, main migration/service rollout, commit/push or
+subagents. clean-code-context was absent at requested repo/home paths; supplied
+continuity rules followed. Preserve prior README/roadmap edits and crash log.
+
+Auth V10 adds nullable birthday DATE/gender enum constraints. GET/PUT /me and
+login/refresh response include details. Omitted new fields preserve; null clears.
+Principal chooses owner, targeted SQL preserves credentials/role/security
+version/session. Strict calendar parsing plus shared malformed-JSON handler
+returns400 rather than a misleading401; future dates/unknown enum fail safely.
+Seven real HTTP/Postgres tests added. Isolated local pipeline332tests/75suites,
+0skip/fail, Checkstyle and7JAR passed; no main .env used.
+
+Flutter applied10 reviewed paths only after initial HEAD/hash guards. API/codec,
+server-owned profile, session/form/revision guards and immediate logout clear;
+no ownerless legacy personal-data import or wallet-key writes.483Flutter tests,
+analyzer and9runner guards pass. Native .e2e official driver passes twice:
+A/B actual form save, separate client read, switching, true force-stop/reopen
+same APK/UID and secure session restore,4wallet/transaction fixtures unchanged.
+
+Evidence pointer .local-runtime/profile-sync/current.txt owner
+ff049d7019934e4a9a3fd8cd750bbb72; native-result/preservation/backend-summary and
+acceptance JSON plus logs retained privately. Owned QA7JVMs/Node,3containers,
+ports20780-20786/20880/20992,QA package,temporary sources/builds/credentials
+cleaned after acceptance. Main app/install/all persistent files and wallets,
+68business tables/cart/all original sessions,7main PID/health,.env,existing
+Flutter APKs unchanged; zero session refresh/new session rows during task.
+
+Live7main services were already running on task entry; this supersedes older
+stop-state notes below. Leave runtime unchanged. Source V10 is NOT applied to
+main DB. Next: review/publish scoped changes and coordinate Auth-before-Flutter
+rollout when requested. Guide docs/profile-sync.md. Notification settings sync,
+SMTP/OTP and real wallet backend remain outside this task.
+
+## Latest task completed: backend startup recovery
+
+Latest user instruction: kill all backend services. Completed after verifying
+all7 PID/create/entrypoint/repository identities against the startup receipt.
+All7 JVMs and the owned bootRun launcher/single-use Gradle daemon are stopped;
+ports8080-8086 are free. shutdown.json in the same task directory records this.
+Docker/infrastructure containers remain running. Do not restart backend without
+a new user request. The UP results below describe recovery before this stop.
+
+User requested fixing failing backend startup. Actual failure in the latest
+Gradle Customer bootRun log: PostgreSQL 127.0.0.1:5433 connection refused,
+surfacing through Flyway/JdbcTemplate/constructor dependency errors. Docker
+Desktop Linux engine was stopped; none of ports8080-8086 was listening.
+Started Docker Desktop; existing PostgreSQL/Redis/Kafka/Mailpit containers
+recovered healthy with their original volumes. No reset/reseed/restore or
+configuration/secret change. Existing hs_err_pid30024.log is an older VS Code
+Java language-server native-memory crash and was preserved.
+
+Recovered runtime ran current checkout via one hidden parallel Gradle bootRun
+invocation, not the dormant manager's stale release/config. All7 services
+UP on8080-8086; current PID/create/entrypoint receipts, launcher/init script and
+per-service app logs live under the ignored startup-recovery task directory,
+selected by .local-runtime/startup-recovery/current.txt. JVM heap256m per
+service and Gradle heap512m applied only to this launcher. It is now stopped.
+Always recheck live PIDs before future lifecycle operations.
+
+Observed checks: seven live HTTP health endpoints UP; public Gateway product
+GET200 returned existing products; all5 Flyway schemas validated/up to date,
+zero migrations applied; no app.log ERROR; .env SHA256 unchanged. Application
+compile/classes were UP-TO-DATE; no runtime source change or unit rerun needed.
+README troubleshooting now explains missing Docker pipe and wrapped connection
+refused errors. Preexisting roadmap/context edits remain; no commit/push,
+Android action, account/session test or business API write. clean-code-context
+was absent at repository and Codex-home paths; supplied continuity workflow
+followed directly. No blocker. Future reboot: start Docker and wait healthy,
+then choose one backend launch method; no permanent OS autostart configured.
+
+## Current task completed: isolated browser QA and admin publication
+
+User authorized QA browser acceptance, then admin commit/push and exact hosted
+CI, preserving current main data/login. No agents; clean-code-context absent,
+continuity rules followed directly. Computer Use used own Chrome user-data-dir
+only because Browser Use unavailable. No main tab/auth storage or Android
+install/restart; no backend runtime rollout or backend commit/push. Existing
+backend roadmap/handoff edits and hs_err log remain local/unpublished.
+
+Task pointer .local-runtime/admin-api-only/current.txt owner
+c517d040a8e34f0d95067fd30948c319. Concurrent admin audit fixes/docs reconciled and
+preserved: CSV scope, URL image reset, gallery parent reload and quick-nav tabs.
+Final isolated admin pipeline150tests/21files,0skip/fail, ESLint/TS,3guards and
+staging/production/development builds passes;136 source/config files matched.
+Browser accepted old-key cleanup without read, theme/session/receipt/reload,
+12 read pages, empty/503/retry, real product/search, BUSINESS/ALL/QA CSV2/1 rows,
+SUPPORT restrictions,CUSTOMER403,signed-out denial and final quick-nav fixes.
+No browser business write; permissions seeded only in empty QA DBs. Phase/raw
+retention/sessionStorage limitations documented in admin-browser-acceptance.md.
+
+All task-owned ports19780-19786/19880/19992/15173-15176, containers/JVMs/Chrome,
+sources/builds/dependencies/profile/downloads/fixture credentials removed with
+owner/path/junction guards, no empty locked directories. Never touched another
+process at default18080.7 main JVMs/health,.env,68business tables/cart, normal
+app/install/all persistent files/wallets and Flutter artifacts unchanged. Every
+original server session retained;1 natural refresh and2 legitimate added rows.
+
+Admin main published3 scoped functional/docs commits33193dc/da9d79f/a7ac93f.
+Hosted Admin CI52575610527 passed exact a7ac93f with actual150tests/21files,
+lint/types/build/upload. Documentation-only final handoff commit018faca is
+pushed; exact hosted Admin CI52576257935 succeeded with150tests/21files and all
+lint/types/staging/production build/report steps. Authoritative final.json and
+admin-runs/jobs receipts retain exact SHA evidence. No CI fix required. Admin source
+worktree clean, frontend untouched. Next separate work: account-scoped
+profile/notification settings then bounded catalog pagination. Email/OTP defer.
+No future external authorization follows from this handoff.
+## Current review: next priorities after local-upgrade publication
+
+User requests audit/prioritized next-work list only. Read three checkouts,
+current source/Git, existing handoffs/reports and disabled backup delivery flags;
+no tests rerun, app/browser action, service restart, business/API write or push.
+No agents; clean-code-context absent at repository/home paths, direct supplied
+continuity workflow followed. Frontend/admin checkouts remain untouched.
+
+Backend456755f/Flutterfea78b3 acceptance assets already published; exact hosted
+CI success and prior native upgrade/normal-app preservation are recorded, not
+newly run here. Checkout/Auth/Home/history/admin-four-groups/session lifecycle
+and local upgrade are completed within their acceptance scope. Do not repeat
+them as missing features. Updated docs/prioritized-roadmap.md current table.
+
+New priority1: admin HEADff66dcb has substantial uncommitted API-only/mock cleanup;
+existing private report confirms144/144 local tests, not hosted CI for dirty
+source. Preserve it; browser QA storage/session migration, review and eventual
+publication need a separate user task. Priority2: account-scoped profile and
+notification settings (PUT/me only name/phone; birthday/gender local hidden on
+remote load, notification switches Settings-only). Priority3: paged server query
+catalog, current Flutter still loads all pages. Remaining: portable native CI
+orchestrator, real HTTPS staging/release key, off-machine backup/recipient,
+monitoring/reboot deployment, account lifecycle, real-device/UX/API contracts.
+
+Only dev.json plus environment templates/no key.properties observed. Delivery
+flags offsite/email=false and remote unpinned; tooling tests are not real remote
+backup delivery. Email verification/OTP remains deferred; operational alerts
+are separate. Wallet/coins remain intentionally local demo, preserve them.
+No newly reproduced P0 or load evidence; this is static review. Next step is
+user selecting a task, recommended admin acceptance/publication then profile.
 ## Publication: local-data upgrade acceptance assets
 
 User now explicitly authorizes commit/push of the local-upgrade tests and

@@ -5,8 +5,10 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(fileURLToPath(new URL('../../', import.meta.url)));
-export const NAMES = ['gateway', 'auth', 'catalog', 'cart', 'order', 'notification', 'customer'];
-export const START_ORDER = ['auth', 'catalog', 'cart', 'order', 'notification', 'customer', 'gateway'];
+const layout=JSON.parse(fs.readFileSync(path.join(ROOT,'config/services.json'),'utf8'));
+if(layout.length!==9 || new Set(layout.map(s=>s.name)).size!==9 || layout.some((s,i)=>!/^[a-z]+$/.test(s.name)||s.port!==8080+i))throw Error('Invalid service registry');
+export const NAMES = layout.map(s=>s.name);
+export const START_ORDER = [...layout].sort((a,b)=>a.startOrder-b.startOrder).map(s=>s.name);
 export const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 export const fileHash = file => sha(fs.readFileSync(file));
 export const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -22,6 +24,14 @@ export function atomicJson(file, value) {
 export function inside(parent, target) {
   const relative = path.relative(path.resolve(parent), path.resolve(target));
   return relative !== '' && !relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative);
+}
+export function serviceEnvironmentFile(dir,config,name){
+  const selected=config.serviceEnvironments?.[name];
+  if(!selected)return path.join(dir,'environment.private.json');
+  if(typeof selected.file!=='string'||!/^[a-f0-9]{64}$/.test(selected.sha256||''))throw Error('Invalid frozen service environment: '+name);
+  const file=path.resolve(dir,selected.file);
+  if(!inside(dir,file)||!inside(fs.realpathSync(dir),fs.realpathSync(file))||fileHash(file)!==selected.sha256)throw Error('Frozen service environment changed: '+name);
+  return file;
 }
 export function parseEnv(text) {
   const values = {};
@@ -39,6 +49,11 @@ export function parseEnv(text) {
   return values;
 }
 export function ownedDirectory(value, portBase = 8080) {
+  const selection = value ? null : readJson(path.join(ROOT,'.local-runtime/active-dev-services.json'));
+  if(selection){
+    if(selection.schema!==1 || !samePath(selection.root,ROOT) || !selection.directory || !inside(path.join(ROOT,'.local-runtime'),path.resolve(ROOT,selection.directory)))throw Error('Invalid active service-manager selection');
+    value=selection.directory;
+  }
   const dir = path.resolve(ROOT, value || '.local-runtime/dev-services');
   const boundary = path.join(ROOT, '.local-runtime');
   if (!inside(boundary, dir)) throw Error('State directory must be a dedicated child of .local-runtime');
@@ -53,6 +68,8 @@ export function ownedDirectory(value, portBase = 8080) {
     atomicJson(ownerFile, owner);
   }
   if (owner.schema !== 1 || !samePath(owner.root, ROOT) || !Number.isInteger(owner.portBase) || owner.portBase < 1024 || owner.portBase > 64990) throw Error('Invalid manager owner marker');
+  if(selection && (selection.owner!==owner.id || owner.portBase!==portBase))throw Error('Active manager identity/port mapping changed');
+  if(exists(path.join(dir,'retired.json')))throw Error('This service-manager directory was retired after a verified database migration; use the active manager');
   for (const name of ['requests', 'responses', 'releases', 'logs']) fs.mkdirSync(path.join(dir, name), { recursive: true });
   return { dir, owner };
 }
@@ -97,6 +114,12 @@ export function initialState(owner) {
 }
 export function validateState(state, owner) {
   if (!state || state.schema !== 1 || state.instance !== owner.id) throw Error('Invalid service state; do not delete it to bypass identity checks');
+  // Expand an owned seven-service state without changing any existing process,
+  // release, desired state, private environment or original port mapping.
+  if(state.services && !state.services.inventory && !state.services.payment && Object.keys(state.services).length===7){
+    const added=initialState(owner).services;
+    state.services.inventory=added.inventory;state.services.payment=added.payment;
+  }
   for (const [index, name] of NAMES.entries()) {
     const item = state.services?.[name];
     if (!item || item.name !== name || item.port !== owner.portBase + index || !['running', 'stopped'].includes(item.desired)) throw Error('Service state does not match fixed port/name mapping');

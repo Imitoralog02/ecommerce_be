@@ -13,6 +13,17 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiErrorHandler {
+    @ExceptionHandler(org.springframework.web.client.RestClientResponseException.class)
+    ResponseEntity<ApiError> upstream(org.springframework.web.client.RestClientResponseException error,HttpServletRequest request) {
+        int status=error.getStatusCode().value();
+        HttpStatus mapped=status>=500?HttpStatus.SERVICE_UNAVAILABLE:HttpStatus.resolve(status);
+        if(mapped==null)mapped=HttpStatus.BAD_GATEWAY;
+        return body(mapped,"UPSTREAM_REQUEST_ERROR","Dịch vụ nghiệp vụ chưa thể hoàn tất yêu cầu; kiểm tra trạng thái và thử lại",request,Map.of());
+    }
+    @ExceptionHandler(org.springframework.web.client.RestClientException.class)
+    ResponseEntity<ApiError> unavailable(org.springframework.web.client.RestClientException error,HttpServletRequest request) {
+        return body(HttpStatus.SERVICE_UNAVAILABLE,"SERVICE_UNAVAILABLE","Dịch vụ nghiệp vụ tạm thời chưa sẵn sàng",request,Map.of());
+    }
     @ExceptionHandler(org.springframework.http.converter.HttpMessageNotReadableException.class)
     ResponseEntity<ApiError> malformed(org.springframework.http.converter.HttpMessageNotReadableException error, HttpServletRequest request) {
         // Handle binding errors here rather than forwarding to a protected /error route.

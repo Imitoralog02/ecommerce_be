@@ -114,6 +114,18 @@ erDiagram
     customer_customer_users ||--o{ media_images : "user_id"
 ```
 
+## reporting
+
+```mermaid
+erDiagram
+    reporting_test_accounts {
+        text user_id PK
+        text reason
+        text classified_by
+        timestamptz classified_at
+    }
+```
+
 ## review
 
 ```mermaid

@@ -35,7 +35,7 @@ if ($Catalog) {
         $null = New-Item -ItemType Directory -Path $logs
         $process = Start-Process -FilePath (Join-Path $env:JAVA_HOME 'bin\java.exe') -WindowStyle Hidden -PassThru -WorkingDirectory $root `
             -ArgumentList @('-jar',$jar,'--server.port=8382','--app.catalog.seed-demo=true',
-                '--app.inventory.demo-seed-quantity=20','--app.flash-sale.seed-demo=true') `
+                '--app.flash-sale.seed-demo=true') `
             -RedirectStandardOutput (Join-Path $logs 'catalog.out.log') -RedirectStandardError (Join-Path $logs 'catalog.err.log')
         $deadline = (Get-Date).AddSeconds(90)
         $ready = $false
@@ -46,7 +46,7 @@ if ($Catalog) {
             if (-not $ready) { Start-Sleep -Seconds 1 }
         } while (-not $ready -and (Get-Date) -lt $deadline)
         if (-not $ready) { throw "Catalog seed timed out. Inspect $logs" }
-        Write-Output 'CATALOG SEED COMPLETE: existing products, stock and consumed quota were preserved.'
+        Write-Output 'CATALOG SEED COMPLETE: product/campaign definitions only. Seed stock separately in the isolated Inventory demo environment.'
     } finally {
         if ($process) { $process.Refresh(); if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force } }
         foreach ($name in $saved.Keys) {

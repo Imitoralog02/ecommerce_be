@@ -64,7 +64,7 @@ public final class ProductionEnvironmentGuard implements EnvironmentPostProcesso
         }
         String service = ServiceIdentity.resolve(env);
         if (!service.equals("gateway-service")) secret(env, "app.jwt.secret", 32);
-        if (Set.of("catalog-service", "cart-service", "order-service").contains(service)) {
+        if (Set.of("catalog-service", "cart-service", "order-service", "inventory-service", "payment-service").contains(service)) {
             String internal = secret(env, "app.internal-api-key", 32);
             if (internal.equals(env.getProperty("app.jwt.secret"))) fail("app.internal-api-key must differ from JWT secret");
         }

@@ -1,4 +1,4 @@
-﻿param([string]$BaseUrl = 'http://127.0.0.1:8280/api/v1')
+param([string]$BaseUrl = 'http://127.0.0.1:8280/api/v1',[string]$MailpitUrl='http://127.0.0.1:8025')
 
 $ErrorActionPreference = 'Stop'
 if ($BaseUrl -notmatch '^http://(127\.0\.0\.1|localhost):\d+/api/v1$') {
@@ -15,7 +15,7 @@ if ($register.user.email -ne $email) { throw 'Không đăng ký được tài kh
 
 Invoke-RestMethod -Method POST -Uri "$BaseUrl/auth/password-reset/request" `
     -ContentType 'application/json' -Body (@{ email = $email } | ConvertTo-Json -Compress) | Out-Null
-$messageUrl = 'http://127.0.0.1:8025/view/latest.txt?query=' + [uri]::EscapeDataString("to:$email")
+$messageUrl = ($MailpitUrl.TrimEnd('/')+'/view/latest.txt?query=') + [uri]::EscapeDataString("to:$email")
 $deadline = (Get-Date).AddSeconds(20)
 $message = $null
 do {

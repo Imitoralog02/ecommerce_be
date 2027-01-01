@@ -45,7 +45,8 @@ class RefreshTokenServiceTest {
     void rotationConsumesOnceAndCreatesNewToken() {
         RefreshTokenService.IssuedToken original = tokens.issue("user-1");
         when(sessions.consume(anyString(), any(Instant.class)))
-                .thenReturn(Optional.of("user-1"), Optional.empty());
+                .thenReturn(Optional.of("user-1"))
+                .thenReturn(Optional.empty());
 
         RefreshTokenService.RotatedToken rotated = tokens.rotate(original.value());
         assertEquals("user-1", rotated.userId());

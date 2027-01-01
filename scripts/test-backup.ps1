@@ -43,7 +43,7 @@ try{
     $config.testMode=$true;Reject {Assert-BackupConfig $config}
     Pass 'retention minimum and main-database test-mode guards'
 
-    foreach($service in @('auth','catalog','customer','order','notification')){
+    foreach($service in @('auth','catalog','customer','order','notification','inventory','payment')){
         $name=$prefix+$service
         Check (-not(Invoke-PostgresSql postgres "SELECT oid FROM pg_database WHERE datname='$name'")) 'Fixture database collision'
         docker compose exec -T postgres createdb -w -U ecommerce --template=template0 $name
@@ -75,7 +75,7 @@ CREATE VIEW app.visible_records AS SELECT id,description FROM app.records;
     $fixtureRoot=Open-BackupRoot $rootPath
     $one=Client 'Run';$two=Client 'Run'
     Check (@(Get-BackupVersions $fixtureRoot).Count -eq 2) 'Two distinct versions not retained'
-    Pass 'two independently restored five-DB and Redis versions published'
+    Pass 'two independently restored seven-DB and Redis versions published'
     $null=Client 'Verify' @('-Version',$one.version)
     Pass 'older version restored again with rows/schema/sequence hashes and Redis integrity'
     $set=Assert-BackupSet $fixtureRoot $one.version

@@ -30,14 +30,16 @@ function Get-BusinessSnapshot {
     )
     if (-not $CatalogDatabase) { $CatalogDatabase = "${PostgresPrefix}catalog" }
     if (-not $NotificationDatabase) { $NotificationDatabase = "${PostgresPrefix}notification" }
+    $inventoryDatabase="${PostgresPrefix}inventory"
+    if(-not(Invoke-PostgresSql postgres "SELECT oid FROM pg_database WHERE datname='$inventoryDatabase'")){$inventoryDatabase=$CatalogDatabase}
     $snapshot = @{
         users = Read-PostgresRows "${PostgresPrefix}auth" 'SELECT id FROM account.users'
         products = Read-PostgresRows $CatalogDatabase 'SELECT id, title, category, active FROM product.products'
         sessions = Read-PostgresRows "${PostgresPrefix}auth" 'SELECT user_id AS "userId" FROM session.refresh_sessions'
-        variants = Read-PostgresRows $CatalogDatabase 'SELECT id, product_id AS "productId", size, color, available FROM inventory.inventory_variants'
-        inventoryReservations = Read-PostgresRows $CatalogDatabase 'SELECT variant_id AS "variantId", order_id AS "orderId", quantity FROM inventory.inventory_reservations'
-        allocations = Read-PostgresRows $CatalogDatabase 'SELECT id, campaign_id AS "campaignId", product_id AS "productId", capacity, available FROM flash_sale.flash_sale_allocations'
-        saleReservations = Read-PostgresRows $CatalogDatabase 'SELECT allocation_id AS "allocationId", order_id AS "orderId", quantity FROM flash_sale.flash_sale_reservations'
+        variants = Read-PostgresRows $inventoryDatabase 'SELECT id, product_id AS "productId", size, color, available FROM inventory.inventory_variants'
+        inventoryReservations = Read-PostgresRows $inventoryDatabase 'SELECT variant_id AS "variantId", order_id AS "orderId", quantity FROM inventory.inventory_reservations'
+        allocations = Read-PostgresRows $inventoryDatabase 'SELECT id, campaign_id AS "campaignId", product_id AS "productId", capacity, available FROM flash_sale.flash_sale_allocations'
+        saleReservations = Read-PostgresRows $inventoryDatabase 'SELECT allocation_id AS "allocationId", order_id AS "orderId", quantity FROM flash_sale.flash_sale_reservations'
         orders = Read-PostgresRows "${PostgresPrefix}order" 'SELECT id, user_id AS "userId", status, inventory_state AS "inventoryState" FROM ordering.orders'
         orderItems = Read-PostgresRows "${PostgresPrefix}order" 'SELECT order_id AS "orderId", product_id AS "productId", selected_size AS size, selected_color AS color, quantity FROM ordering.order_items'
         promotions = Read-PostgresRows "${PostgresPrefix}order" 'SELECT code, total_uses AS "totalUses", max_total_uses AS "maxTotalUses", max_uses_per_user AS "maxUsesPerUser" FROM promotion.promotions'
@@ -137,19 +139,21 @@ function Test-DatabaseIntegrity {
     Write-Output ('database_integrity: ' + ($issues | ConvertTo-Json -Compress))
     if (@($issues.Values | Where-Object { $_ -gt 0 }).Count -gt 0) { throw 'Database integrity check failed.' }
     Write-Output 'DATABASE INTEGRITY PASSED'
-    if (Invoke-PostgresSql "${PostgresPrefix}catalog" "SELECT to_regclass('inventory.stock_movements');") {
-        $ledger = Invoke-PostgresSql "${PostgresPrefix}catalog" @'
+    $inventoryDatabase="${PostgresPrefix}inventory"
+    if(-not(Invoke-PostgresSql postgres "SELECT oid FROM pg_database WHERE datname='$inventoryDatabase'")){$inventoryDatabase="${PostgresPrefix}catalog"}
+    if (Invoke-PostgresSql $inventoryDatabase "SELECT to_regclass('inventory.stock_movements');") {
+        $ledger = Invoke-PostgresSql $inventoryDatabase @'
 SELECT count(*) FROM inventory.inventory_variants v WHERE v.available <>
     COALESCE((SELECT sum(m.delta_available) FROM inventory.stock_movements m WHERE m.variant_id=v.id),0);
 '@
-        $batchHolds = Invoke-PostgresSql "${PostgresPrefix}catalog" @'
+        $batchHolds = Invoke-PostgresSql $inventoryDatabase @'
 SELECT count(*) FROM (
  SELECT order_id FROM inventory.inventory_reservations UNION ALL SELECT order_id FROM flash_sale.flash_sale_reservations
 ) h JOIN inventory.reservation_batches b ON b.order_id=h.order_id WHERE b.state<>'RESERVED';
 '@
         $payments = Invoke-PostgresSql "${PostgresPrefix}order" @'
 SELECT count(*) FROM ordering.orders o LEFT JOIN payment.cod_collections p ON p.order_id=o.id
-WHERE o.status<>'ABANDONED' AND (p.order_id IS NULL OR p.amount_due<>o.total OR
+WHERE o.status<>'ABANDONED' AND o.payment_type NOT IN ('SEPAY','SEPAY_SANDBOX') AND (p.order_id IS NULL OR p.amount_due<>o.total OR
  (o.status='CANCELLED' AND p.status<>'VOID') OR
  (o.status='DELIVERED' AND NOT p.legacy_unverified AND p.status<>'COLLECTED'));
 '@
@@ -165,7 +169,9 @@ function Get-DatabasePreservationSnapshot {
     $definitions=@()
     if ($Baseline) { $definitions=$Baseline }
     else {
-        foreach ($service in @('auth','catalog','customer','order','notification')) {
+        . (Join-Path $PSScriptRoot 'service-layout.ps1')
+        foreach ($service in (Get-DatabaseServiceNames)) {
+            if(-not(Invoke-PostgresSql postgres "SELECT oid FROM pg_database WHERE datname='$PostgresPrefix$service'")){continue}
             $tables=Read-PostgresRows "$PostgresPrefix$service" @'
 SELECT table_schema AS schema_name,table_name,array_agg(column_name ORDER BY ordinal_position) AS columns
 FROM information_schema.columns WHERE table_schema NOT IN ('information_schema','pg_catalog')
@@ -180,6 +186,10 @@ GROUP BY table_schema,table_name ORDER BY table_schema,table_name
     }
     foreach($entry in $definitions) {
         $database="$PostgresPrefix$($entry.service)"
+        if($entry.service -eq 'catalog' -and ($entry.schema_name -eq 'inventory' -or ($entry.schema_name -eq 'flash_sale' -and $entry.table_name -in @('flash_sale_allocations','flash_sale_reservations'))) -and
+           (Invoke-PostgresSql postgres "SELECT oid FROM pg_database WHERE datname='$($PostgresPrefix)inventory'")) {
+            $database=$PostgresPrefix+'inventory'
+        }
         $source='"'+$entry.schema_name.Replace('"','""')+'"."'+$entry.table_name.Replace('"','""')+'"'
         $columns=@($entry.columns | ForEach-Object { '"'+$_.Replace('"','""')+'"' })
         $state=Invoke-PostgresSql $database @"

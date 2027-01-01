@@ -33,7 +33,7 @@ class ImageNormalizerTest {
     @Test void emptyAndOversizedUploadsAreRejected() {
         assertThatThrownBy(() -> normalizer.normalize(new MockMultipartFile("file",new byte[0]))).isInstanceOf(MediaException.class);
         assertThatThrownBy(() -> normalizer.normalize(new MockMultipartFile("file",new byte[ImageNormalizer.MAX_BYTES+1])))
-                .isInstanceOfSatisfying(MediaException.class, error -> assertThat(error.status()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE));
+                .isInstanceOfSatisfying(MediaException.class, error -> assertThat(error.status()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE));
     }
     @Test void rejectsExcessiveDeclaredPixelsBeforeAllocatingDecodedImage() throws Exception {
         byte[] bytes = png(1,1);

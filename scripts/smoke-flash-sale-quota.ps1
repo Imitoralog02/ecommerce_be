@@ -7,7 +7,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($BaseUrl -notmatch '^https?://(127\.0\.0\.1|localhost):\d+/api/v1/?$' -or
-    $CatalogDatabase -notmatch '^ecommerce_it_[a-zA-Z0-9_]+_catalog$') {
+    $CatalogDatabase -notmatch '^ecommerce_it_[a-zA-Z0-9_]+_(catalog|inventory)$') {
     throw 'Quota smoke test chỉ chạy trên database tích hợp và API local.'
 }
 $campaigns = @(Invoke-RestMethod -Uri "$($BaseUrl.TrimEnd('/'))/flash-sales/active")
@@ -86,8 +86,9 @@ $expiredId = 'it_expired_' + [guid]::NewGuid().ToString('N')
 $salePrice = ([decimal]$product.price).ToString([System.Globalization.CultureInfo]::InvariantCulture)
 $insertExpired = "BEGIN; INSERT INTO flash_sale.flash_sales (id,title,starts_at,ends_at,active) VALUES ('$expiredId','Expired integration sale',NOW()-INTERVAL '2 hours',NOW()-INTERVAL '1 hour',TRUE); INSERT INTO flash_sale.flash_sale_offers (campaign_id,product_id,position,sale_price,quota) VALUES ('$expiredId','$($product.id)',0,$salePrice,1); COMMIT;"
 $deleteExpired = "DELETE FROM flash_sale.flash_sales WHERE id = '$expiredId'"
+$referenceDatabase = $CatalogDatabase -replace '_inventory$', '_catalog'
 try {
-    docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -c $insertExpired | Out-Null
+    docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $referenceDatabase -c $insertExpired | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Không tạo được chiến dịch hết hạn để kiểm thử.' }
     $expiredBody = @{ lines = @(@{
         productId = $product.id; size = $size; color = $color; quantity = 1
@@ -108,5 +109,5 @@ try {
     }
     Write-Output 'PASS expired flash sale: reservation rejected without stock leak'
 } finally {
-    docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $CatalogDatabase -c $deleteExpired | Out-Null
+    docker compose exec -T postgres psql -X -v ON_ERROR_STOP=1 -U ecommerce -d $referenceDatabase -c $deleteExpired | Out-Null
 }

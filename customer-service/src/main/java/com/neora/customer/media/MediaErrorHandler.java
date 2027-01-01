@@ -13,7 +13,7 @@ public class MediaErrorHandler {
     }
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<Map<String,Object>> size(MaxUploadSizeExceededException error) {
-        return error(HttpStatus.PAYLOAD_TOO_LARGE, "Ảnh tối đa 8 MB");
+        return error(HttpStatus.CONTENT_TOO_LARGE, "Ảnh tối đa 8 MB");
     }
     private ResponseEntity<Map<String,Object>> error(HttpStatus status, String message) {
         return ResponseEntity.status(status).body(Map.of("status", status.value(), "code", "MEDIA_ERROR", "message", message));

@@ -11,6 +11,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/admin/products/{productId}")
 public class AdminInventoryController {
+    @org.springframework.beans.factory.annotation.Autowired private com.neora.catalog.integration.InventoryClient remoteInventory;
     @org.springframework.beans.factory.annotation.Autowired(required=false) private com.neora.shared.admin.CreationRequests creates;
     private final InventoryRepository inventory;
     private final InventoryManagementService management;
@@ -28,14 +29,7 @@ public class AdminInventoryController {
     }
     @PostMapping("/stock-adjustments") public Map<String,Integer> adjust(@PathVariable String productId,
             @AuthenticationPrincipal AuthenticatedUser user,@RequestHeader("Idempotency-Key") String key,@Valid @RequestBody Adjustment request) {
-        if(!key.matches("[A-Za-z0-9_-]{8,128}")) throw new IllegalArgumentException("Idempotency-Key không hợp lệ");
-        if(key.matches("[0-9a-fA-F-]{36}")) {
-            if(creates==null)throw new IllegalStateException("CreationRequests is required for keyed creates");
-            return creates.execute("stock-adjustment",user.id(),java.util.UUID.fromString(key),Map.of("productId",productId,"input",request),Map.class,
-                    ()->Map.of("available",inventory.adjust(management.variant(productId,request.size(),request.color()),request.delta(),"ADMIN:"+key,user.id(),request.reason().trim(),request.warehouseId())));
-        }
-        int available=inventory.adjust(management.variant(productId,request.size(),request.color()),request.delta(),"ADMIN:"+key,user.id(),request.reason().trim(),request.warehouseId());
-        return Map.of("available",available);
+        return remoteInventory.adjustStock(productId,request);
     }
     public record VariantRequest(@NotBlank String size,@NotBlank String color) {}
     public record ActiveRequest(@NotBlank String size,@NotBlank String color,boolean active) {}

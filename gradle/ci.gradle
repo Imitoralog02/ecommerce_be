@@ -1,3 +1,7 @@
+import org.gradle.api.tasks.testing.TestDescriptor
+import org.gradle.api.tasks.testing.TestListener
+import org.gradle.api.tasks.testing.TestResult
+
 // Opt-in CI contract. Ordinary bootRun/build outputs and dev dotenv are untouched.
 def runId = System.getenv('NEORA_CI_RUN')
 def url = System.getenv('AUTH_TEST_DB_URL')
@@ -25,6 +29,9 @@ subprojects {
             ignoreFailures = false
             maxWarnings = 0
         }
+        tasks.withType(JavaCompile).configureEach {
+            options.compilerArgs.add('-Werror')
+        }
         tasks.withType(Checkstyle).configureEach {
             reports { xml.required = true; html.required = true }
         }
@@ -34,16 +41,28 @@ subprojects {
             outputs.upToDateWhen { false }
             outputs.cacheIf { false }
             maxParallelForks = 1
-            afterTest { descriptor, result ->
-                if (result.resultType == org.gradle.api.tasks.testing.TestResult.ResultType.SKIPPED) {
-                    throw new GradleException('CI test was skipped: ' + descriptor.className + '.' + descriptor.name)
+            String testedProjectPath = project.path
+            addTestListener(new TestListener() {
+                @Override
+                void beforeSuite(TestDescriptor descriptor) {}
+
+                @Override
+                void beforeTest(TestDescriptor descriptor) {}
+
+                @Override
+                void afterTest(TestDescriptor descriptor, TestResult result) {
+                    if (result.resultType == TestResult.ResultType.SKIPPED) {
+                        throw new GradleException('CI test was skipped: ' + descriptor.className + '.' + descriptor.name)
+                    }
                 }
-            }
-            afterSuite { descriptor, result ->
-                if (!descriptor.parent && result.testCount == 0) {
-                    throw new GradleException('CI test suite executed zero tests: ' + project.path)
+
+                @Override
+                void afterSuite(TestDescriptor descriptor, TestResult result) {
+                    if (!descriptor.parent && result.testCount == 0) {
+                        throw new GradleException('CI test suite executed zero tests: ' + testedProjectPath)
+                    }
                 }
-            }
+            })
         }
     }
 }

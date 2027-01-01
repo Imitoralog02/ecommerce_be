@@ -3,12 +3,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
-export const SERVICES=['auth','catalog','cart','order','notification','customer','gateway'];
+export const SERVICES=JSON.parse(fs.readFileSync(path.join(ROOT,'config/services.json'),'utf8')).map(service=>service.name);
 export const MODULES=['http-guard',...SERVICES.map(name=>name+'-service')];
 export const OUTPUT=path.join(ROOT,'.ci-build');
 export function ciEnvironment(inherited,run,port,redisPort,password){
   const env=Object.fromEntries(Object.entries(inherited).filter(([key])=>
-    !/^(?:AUTH_|BUSINESS_|CATALOG_|CUSTOMER_|ORDER_|NOTIFICATION_|GATEWAY_|SPRING_|JWT_|PASSWORD_|INTERNAL_|POSTGRES_|REDIS_|GUARD_|KAFKA_|MAIL_|APP_|VITE_|NEORA_CI)/i.test(key) &&
+    !/^(?:AUTH_|BUSINESS_|CATALOG_|CUSTOMER_|ORDER_|NOTIFICATION_|INVENTORY_|PAYMENT_|SEPAY_|GATEWAY_|SPRING_|JWT_|PASSWORD_|INTERNAL_|POSTGRES_|REDIS_|GUARD_|KAFKA_|MAIL_|APP_|VITE_|NEORA_CI)/i.test(key) &&
     !['JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','JAVA_OPTS','GRADLE_OPTS'].includes(key.toUpperCase())));
   const url=`jdbc:postgresql://127.0.0.1:${port}/neora_ci_control`;
   const result={...env,CI:'true',NEORA_CI:'true',NEORA_CI_RUN:run,
@@ -22,10 +22,10 @@ export function ciEnvironment(inherited,run,port,redisPort,password){
     SPRING_DATASOURCE_URL:url,SPRING_DATASOURCE_USERNAME:'neora_ci_test',SPRING_DATASOURCE_PASSWORD:password,
     MAIL_HOST:'127.0.0.1',MAIL_PORT:'1',SPRING_MAIL_HOST:'127.0.0.1',SPRING_MAIL_PORT:'1',
     KAFKA_BOOTSTRAP_SERVERS:'127.0.0.1:1',SPRING_KAFKA_BOOTSTRAP_SERVERS:'127.0.0.1:1',SPRING_KAFKA_LISTENER_AUTO_STARTUP:'false'};
-  for(const service of ['AUTH','CATALOG','ORDER','CUSTOMER','NOTIFICATION']){
+  for(const service of ['AUTH','CATALOG','ORDER','CUSTOMER','NOTIFICATION','INVENTORY','PAYMENT']){
     result[service+'_DB_URL']=url;result[service+'_DB_USERNAME']='neora_ci_test';result[service+'_DB_PASSWORD']=password;
   }
-  for(const service of ['AUTH','CATALOG','CART','ORDER','CUSTOMER','NOTIFICATION'])result[service+'_URL']='http://127.0.0.1:1';
+  for(const service of ['AUTH','CATALOG','CART','ORDER','CUSTOMER','NOTIFICATION','INVENTORY','PAYMENT'])result[service+'_URL']='http://127.0.0.1:1';
   return result;
 }
 export function requireOwnedContainer(actual,expected,run){

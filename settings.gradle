@@ -10,3 +10,6 @@ include 'cart-service'
 include 'order-service'
 include 'notification-service'
 include 'customer-service'
+
+include 'inventory-service'
+include 'payment-service'

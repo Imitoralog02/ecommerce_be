@@ -3,7 +3,7 @@
 Backup ngoài máy mã hóa và email cảnh báo: xem [hướng dẫn thiết lập](backup-offsite.md).
 Hai kênh mặc định tắt cho đến khi có kho và người nhận SMTP thật.
 
-`scripts/backup.ps1` quản lý các bản backup có phiên bản của 5 database PostgreSQL
+`scripts/backup.ps1` quản lý các bản backup có phiên bản của 7 database PostgreSQL
 và Redis. Ảnh upload nằm trong `media.images.payload` của Customer nên đã đi
 theo PostgreSQL. Công cụ chỉ đọc nguồn, restore vào database/container riêng,
 không restart JVM, thay secret, logout hay restore lên dữ liệu đang sử dụng.

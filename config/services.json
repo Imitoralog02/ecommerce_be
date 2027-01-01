@@ -1,0 +1,11 @@
+[
+  { "name": "gateway", "port": 8080, "database": false, "startOrder": 9 },
+  { "name": "auth", "port": 8081, "database": true, "startOrder": 1 },
+  { "name": "catalog", "port": 8082, "database": true, "startOrder": 2 },
+  { "name": "cart", "port": 8083, "database": false, "startOrder": 4 },
+  { "name": "order", "port": 8084, "database": true, "startOrder": 5 },
+  { "name": "notification", "port": 8085, "database": true, "startOrder": 7 },
+  { "name": "customer", "port": 8086, "database": true, "startOrder": 8 },
+  { "name": "inventory", "port": 8087, "database": true, "startOrder": 3 },
+  { "name": "payment", "port": 8088, "database": true, "startOrder": 6 }
+]

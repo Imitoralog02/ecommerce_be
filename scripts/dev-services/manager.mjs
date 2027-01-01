@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ROOT, NAMES, START_ORDER, sha, fileHash, exists, readJson, atomicJson, inside, parseEnv,
   ownedDirectory, windows, sameProcess, targets, initialState, validateState,
-  releaseManifest, compatible, importRelease, health, failurePolicy, rotateFile, tail, sleep, samePath } from './core.mjs';
+  releaseManifest, compatible, importRelease, health, failurePolicy, rotateFile, tail, sleep, samePath, serviceEnvironmentFile } from './core.mjs';
 
 const SCRIPT = fileURLToPath(import.meta.url);
 const stateFile = dir => path.join(dir, 'state.json');
@@ -62,6 +62,7 @@ class Supervisor {
     }
     const snapshot = path.join(this.dir, 'environment.private.json');
     if (fileHash(snapshot) !== this.state.config.snapshotHash) throw Error('Frozen environment snapshot changed; refusing to mix secrets');
+    for(const name of NAMES)serviceEnvironmentFile(this.dir,this.state.config,name);
     return readJson(snapshot);
   }
   release(id, names = NAMES) { return releaseManifest(this.dir, id, names); }
@@ -69,7 +70,7 @@ class Supervisor {
     if (!options['adopt-manifest']) throw Error('adopt requires -AdoptManifest with verified process identities');
     if (NAMES.some(name => this.state.services[name].process || this.state.services[name].desired === 'running')) throw Error('Manager already has processes; adoption is only for its first generation');
     const entries = readJson(path.resolve(ROOT, options['adopt-manifest']));
-    if (!Array.isArray(entries) || entries.length !== 7) throw Error('Adoption manifest must identify all seven JAR processes');
+    if (!Array.isArray(entries) || entries.length !== NAMES.length) throw Error('Adoption manifest must identify all configured JAR processes');
     const view = windows('inventory', { pids: entries.map(item => item.pid), ports: NAMES.map((_, index) => this.owner.portBase + index) });
     const sourceFolder = options['release-directory'];
     if (!sourceFolder) throw Error('Adoption requires -ReleaseDirectory for an immutable snapshot');
@@ -95,7 +96,7 @@ class Supervisor {
       item.logFile = entry.logFile || null;
     }
     this.state.latestRelease = release.id; this.save(); this.event('adopted', 'all', { release: release.id });
-    return { message: 'Seven processes adopted without restart', release: release.id };
+    return { message: 'Configured processes adopted without restart', release: release.id };
   }
   preflight(names, releaseIds) {
     const view = inventory(this.state);
@@ -137,7 +138,8 @@ class Supervisor {
     item.nextStartAt = 0; item.unreachable = 0; item.nativeLog=stdout;
     item.pendingLaunch={id:launchId,jar,release:releaseId};this.save();
     let metadata;
-    try { metadata = windows('launch', { executable: this.state.config.java, arguments: args, environmentFile:path.join(this.dir,'environment.private.json'), cwd: ROOT, stderr,stdout }); }
+    const environmentFile=serviceEnvironmentFile(this.dir,this.state.config,item.name);
+    try { metadata = windows('launch', { executable: this.state.config.java, arguments: args, environmentFile, cwd: ROOT, stderr,stdout }); }
     catch(error){
       const found=windows('find-launch',{launchId});
       for(const process of found){if(process.jar && samePath(process.jar,jar) && samePath(process.executable,this.state.config.java))windows('stop',{process});}

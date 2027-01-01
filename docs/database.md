@@ -3,7 +3,7 @@
 Phạm vi hiện tại: tài khoản, catalog, địa chỉ/wishlist, giỏ, COD, khuyến mãi,
 Flash Sale, giao hàng, ảnh, đánh giá, đổi trả thủ công, hỗ trợ và quản trị nội bộ.
 Giữ PostgreSQL theo service/schema theo module; giỏ/cache dùng Redis. Thanh toán
-online, chuyển tiền hoàn tự động và nhiều điểm nhận chưa được tích hợp. Đa kho
+online SePay sandbox được tách sang Payment; chuyển tiền hoàn tự động và nhiều điểm nhận chưa được tích hợp. Đa kho
 đã triển khai; tồn hiện hữu được đưa vào Kho mặc định.
 Hợp đồng quản trị mới: [admin-platform-api.md](admin-platform-api.md); ảnh, đánh
 giá và đổi trả có hướng dẫn riêng trong thư mục docs. Các số liệu dọn dữ liệu
@@ -57,9 +57,11 @@ sample-cleanup-20261217-068eac0d; dump mới ở D:\PostgreSQL là trạng thái
 | Service / database | Schema và dữ liệu sở hữu | ERD |
 | --- | --- | --- |
 | Auth / `ecommerce_auth` | `account`: users; `session`: refresh_sessions; `recovery`: password_reset_challenges | [Auth](erd/auth.md) |
-| Catalog / `ecommerce_catalog` | `product`: products/sizes/colors; `inventory`: variants/reservations/batches/stock_movements; `flash_sale`: campaigns/offers/allocations/reservations | [Catalog](erd/catalog.md) |
+| Catalog / `ecommerce_catalog` | `product`: products/sizes/colors; `flash_sale`: campaigns/offers; `storefront`: danh mục/ảnh/banner/cấu hình | [Catalog](erd/catalog.md) |
+| Inventory / `ecommerce_inventory` | `inventory`: variants/reservations/batches/stock/warehouse ledger; `flash_sale`: allocations/holds; `catalog_ref`: bản đọc sản phẩm/campaign | [Inventory](erd/inventory.md) |
+| Payment / `ecommerce_payment` | `payment`: COD, order_context, attempts, webhook_receipts, refunds, outbox | [Payment](erd/payment.md) |
 | Customer / `ecommerce_customer` | `customer`: user cha/khóa giao dịch; `address`: shipping_addresses; `wishlist`: wishlist_items | [Customer](erd/customer.md) |
-| Order / `ecommerce_order` | `ordering`: orders/items/order_events; `promotion`: promotions/claims; `payment`: cod_collections | [Order](erd/order.md) |
+| Order / `ecommerce_order` | `ordering`: orders/items/order_events; `promotion`: promotions/claims; `payment`: bản đọc COD/online và inbox sự kiện | [Order](erd/order.md) |
 | Notification / `ecommerce_notification` | `inbox`: notifications | [Notification](erd/notification.md) |
 
 Cart dùng Redis, Gateway định tuyến và không có database. Java đặt package theo
@@ -163,13 +165,14 @@ sequenceDiagram
     actor U as Khách
     participant O as Order
     participant C as Cart / Catalog
+    participant I as Inventory
     participant P as PostgreSQL Order
     participant K as Kafka / Notification
     U->>O: POST orders + key + snapshot / fingerprint
     O->>C: Tải giỏ và giá server ngoài transaction
     O->>P: Khóa request / coupon; commit đơn + items + claim + event
     O-->>U: 201 PENDING
-    O->>C: Worker giữ toàn bộ kho + quota trong transaction Catalog
+    O->>I: Worker giữ toàn bộ kho + quota trong transaction Inventory
     O->>P: CONFIRMED hoặc CANCELLED; lỗi tạm thời thì retry
     O->>C: Consume đúng revision khi giữ thành công
     O->>K: Phát event đã commit, có thể phát lại cùng ID
@@ -198,7 +201,7 @@ Currency VND được lưu rõ ràng; không làm tròn/sửa tiền lịch sử
 
 ### Giữ kho, Flash Sale và phục hồi
 
-Kho/quota thuộc cùng Catalog và cùng transaction: tất cả dòng cùng thành công
+Kho/quota thuộc cùng Inventory và cùng transaction: tất cả dòng cùng thành công
 hoặc rollback. Khóa theo batch/order trước, variant theo ID tăng, allocation theo
 ID tăng. Batch giữ fingerprint toàn bộ lines và trạng thái cuối bền vững.
 
@@ -211,7 +214,7 @@ ID tăng. Batch giữ fingerprint toàn bộ lines và trạng thái cuối bề
 Batch chỉ đóng khi không còn holds. Order worker dùng claim ID/lease 30 giây,
 chỉ claim hiện hành được xác nhận/từ chối. Timeout/5xx retry cùng order; lỗi
 nghiệp vụ chuyển CANCELLED/REJECTED và hoàn coupon. Worker đóng batch bị từ chối
-và ghi rejection_reconciled_at sau ACK, để Catalog mất kết nối không làm mất
+và ghi rejection_reconciled_at sau ACK, để Inventory mất kết nối không làm mất
 công việc ngăn request đến muộn. Giỏ không bị xóa khi thiếu hàng.
 
 Campaign sở hữu offers; allocation giữ capacity/available riêng với tồn vật lý.
@@ -231,7 +234,7 @@ stateDiagram-v2
     CONFIRMED --> CANCELLED: Khách hủy
     CONFIRMED --> PROCESSING: Admin chuẩn bị
     PROCESSING --> SHIPPED: Có mã vận đơn
-    SHIPPED --> DELIVERED: Có bằng chứng thu COD
+    SHIPPED --> DELIVERED: COD đã thu hoặc online PAID
     CANCELLED --> [*]
     DELIVERED --> [*]
 ```
@@ -240,9 +243,12 @@ Khách chỉ hủy PENDING/CONFIRMED. Hủy thành RELEASE_PENDING rồi RELEASE
 kho/quota; thiếu hàng dùng REJECTED. DELIVERED có thể tạm RESERVED trước worker
 chuyển FINALIZED; chốt không cộng lại tồn hay lượt sale.
 
-Một bản ghi payment.cod_collections trên mỗi đơn thật: amount_due bằng total,
+Payment giữ một bản ghi `payment.cod_collections` trên mỗi đơn COD: amount_due bằng total,
 NOT_COLLECTED → COLLECTED hoặc VOID khi hủy. API giao thành công cần số tiền đúng,
-tham chiếu và ADMIN; thu COD, đổi DELIVERED và event cùng transaction. Retry cùng
+tham chiếu và ADMIN. Payment ghi bằng chứng thu trước; Order xác minh phản hồi,
+ghi bản đọc COD rồi đổi DELIVERED và event trong transaction Order. Nếu mất phản
+hồi giữa hai service, cùng tham chiếu thu tiền trả lại bằng chứng cũ để đồng bộ
+tiếp, không thu lại. Retry cùng
 kết quả không thu hai lần. Đây là xác nhận thu tiền, chưa phải đối soát chuyển
 tiền từ hãng vận chuyển. Đơn cũ thiếu chứng cứ có legacy_unverified=true, không
 suy ra đã thu chỉ vì trạng thái DELIVERED.

@@ -14,6 +14,7 @@ import com.neora.catalog.flashsale.FlashSale.Offer;
 @RestController
 @RequestMapping("/api/v1/admin/flash-sales")
 public class AdminFlashSaleController {
+    @org.springframework.beans.factory.annotation.Autowired private com.neora.catalog.integration.InventoryClient remoteInventory;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     private com.neora.shared.admin.CreationRequests creates;
     private final FlashSaleRepository campaigns;
@@ -52,7 +53,9 @@ public class AdminFlashSaleController {
         if(jdbc.queryForObject("SELECT archived_at IS NOT NULL FROM flash_sale.flash_sales WHERE id=?",Boolean.class,id))throw new com.neora.shared.error.ConflictException("Chiến dịch đã lưu trữ");
         if(request.active()) {
             if(!campaign.endsAt().isAfter(Instant.now())) throw new IllegalArgumentException("Chiến dịch đã hết hạn");
-            for(var offer:campaign.offers()) { validate(offer); allocations.allocation(campaign,offer); }
+            // Inventory refreshes committed Catalog references. Allocation is
+            // initialized on the first public read/reserve after this commit.
+            for(var offer:campaign.offers()) { validate(offer);  }
         }
         jdbc.update("UPDATE flash_sale.flash_sales SET active=? WHERE id=?",request.active(),id);
         return campaigns.findById(id).orElseThrow();
@@ -61,7 +64,8 @@ public class AdminFlashSaleController {
     public FlashSale edit(@org.springframework.security.core.annotation.AuthenticationPrincipal com.neora.shared.security.AuthenticatedUser actor,@PathVariable String id,@Valid @RequestBody Request request){
         jdbc.query("SELECT id FROM flash_sale.flash_sales WHERE id=? FOR UPDATE",rs->null,id);
         var old=campaigns.findById(id).orElseThrow(()->new NotFoundException("Không tìm thấy chiến dịch"));
-        if(old.active() || jdbc.queryForObject("SELECT count(*) FROM flash_sale.flash_sale_allocations WHERE campaign_id=?",Long.class,id)>0 || jdbc.queryForObject("SELECT archived_at IS NOT NULL FROM flash_sale.flash_sales WHERE id=?",Boolean.class,id))throw new com.neora.shared.error.ConflictException("Chỉ sửa nháp chưa cấp suất; chiến dịch đã chạy cần tạo bản mới");
+        boolean allocated=Boolean.TRUE.equals(remoteInventory.get("/internal/inventory/campaigns/"+id+"/allocated",Boolean.class));
+        if(old.active() || allocated || jdbc.queryForObject("SELECT archived_at IS NOT NULL FROM flash_sale.flash_sales WHERE id=?",Boolean.class,id))throw new com.neora.shared.error.ConflictException("Chỉ sửa nháp chưa cấp suất; chiến dịch đã chạy cần tạo bản mới");
         if(request.active() || !request.endsAt().isAfter(request.startsAt()) || request.offers().stream().map(Offer::productId).distinct().count()!=request.offers().size())throw new IllegalArgumentException("Kiểm tra thời gian, sản phẩm trùng và lưu ở trạng thái tắt");
         for(var offer:request.offers())validate(offer);
         jdbc.update("UPDATE flash_sale.flash_sales SET title=?,starts_at=?,ends_at=? WHERE id=?",request.title().trim(),java.sql.Timestamp.from(request.startsAt()),java.sql.Timestamp.from(request.endsAt()),id);

@@ -10,6 +10,7 @@ import java.util.*;
 @RestController
 public class CatalogCreationLookupController {
     private final CreationRequests creates;
+    @org.springframework.beans.factory.annotation.Autowired private com.neora.catalog.integration.InventoryClient remoteInventory;
     public CatalogCreationLookupController(CreationRequests creates){this.creates=creates;}
     private static final Map<String,String> SCOPES=Map.of(
             "/api/v1/admin/products/requests","product",
@@ -26,6 +27,7 @@ public class CatalogCreationLookupController {
     public Object lookup(@AuthenticationPrincipal AuthenticatedUser actor,@PathVariable UUID key,HttpServletRequest request) {
         AdminOperations.require(actor);
         String path=request.getRequestURI();
+        if(path.startsWith("/api/v1/admin/warehouses/"))return remoteInventory.forwardCurrentBody();
         return creates.lookup(SCOPES.get(path.substring(0,path.lastIndexOf('/'))),actor.id(),key);
     }
 }

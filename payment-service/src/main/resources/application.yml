@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: ${PAYMENT_DB_URL:jdbc:postgresql://127.0.0.1:5433/ecommerce_payment}
+    username: ${PAYMENT_DB_USERNAME:ecommerce}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    enabled: true
+    default-schema: public
+    schemas: public
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: earliest
+  task:
+    scheduling:
+      pool:
+        size: 3
+server:
+  port: ${PORT:8088}
+services:
+  order-url: ${ORDER_URL:http://localhost:8084}
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-this-development-secret-32-chars}
+  internal-api-key: ${INTERNAL_API_KEY:change-this-development-internal-key-32-chars}
+  sepay:
+    enabled: ${SEPAY_ENABLED:${SEPAY_SANDBOX_ENABLED:false}}
+    environment: ${SEPAY_ENVIRONMENT:sandbox}
+    merchant-id: ${SEPAY_MERCHANT_ID:}
+    secret-key: ${SEPAY_SECRET_KEY:}
+    ipn-secret: ${SEPAY_IPN_SECRET:}
+    public-base-url: ${SEPAY_PUBLIC_BASE_URL:}
+    production:
+      merchant-id: ${SEPAY_PRODUCTION_MERCHANT_ID:}
+      secret-key: ${SEPAY_PRODUCTION_SECRET_KEY:}
+      ipn-secret: ${SEPAY_PRODUCTION_IPN_SECRET:}
+  kafka:
+    payment-topic: ${PAYMENT_TOPIC:payment.lifecycle.v1}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

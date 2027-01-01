@@ -10,6 +10,7 @@ services:
   order: ${ORDER_URL:http://localhost:8084}
   notification: ${NOTIFICATION_URL:http://localhost:8085}
   customer: ${CUSTOMER_URL:http://localhost:8086}
+  payment: ${PAYMENT_URL:http://localhost:8088}
 management:
   endpoints:
     web:

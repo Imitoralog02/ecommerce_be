@@ -4,7 +4,8 @@ Import-Module (Join-Path $PSScriptRoot 'Postgres.psm1') -DisableNameChecking
 Import-Module (Join-Path $PSScriptRoot 'Backup.Readiness.psm1') -DisableNameChecking
 . (Join-Path $PSScriptRoot '../postgres-tools.ps1')
 $script:Repository=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$script:Services=@('auth','catalog','customer','order','notification')
+. (Join-Path $PSScriptRoot '../service-layout.ps1')
+$script:Services=Get-DatabaseServiceNames
 
 function Invoke-BackupDocker($Config,[string[]]$Arguments,[string]$Log) {
     $output=@(& $Config.dockerExecutable @Arguments 2>> $Log)
@@ -45,7 +46,7 @@ function Clear-BackupResources($Root,$Config,[string]$Work,[string]$Log) {
     $marker=Read-BackupJson (Join-Path $Work 'run.json')
     if($marker.owner -cne $Root.owner.id -or $resources.owner -cne $Root.owner.id -or $resources.run -cne $marker.id){throw 'Resource cleanup owner mismatch'}
     foreach($db in $resources.databases){
-        if($db.name -cnotmatch '^ecommerce_bkverify_[a-f0-9]{8}_(auth|catalog|customer|order|notification)$'){throw 'Unsafe verification database name'}
+        if($db.name -cnotmatch '^ecommerce_bkverify_[a-f0-9]{8}_(auth|catalog|customer|order|notification|inventory|payment)$'){throw 'Unsafe verification database name'}
         $actual=Invoke-PostgresSql postgres "SELECT oid FROM pg_database WHERE datname='$($db.name)'"
         if($actual){
             $tag=Invoke-PostgresSql postgres "SELECT coalesce(shobj_description(oid,'pg_database'),'') FROM pg_database WHERE datname='$($db.name)'"
@@ -103,7 +104,7 @@ function Assert-BackupDatabaseState($Expected,$Actual) {
 function Test-BackupDatabases($Root,$Config,$Set,[string]$Work,[string]$Log) {
     $resources=Read-BackupJson (Join-Path $Work 'resources.json')
     $token=[Guid]::NewGuid().ToString('N').Substring(0,8)
-    foreach($service in $script:Services){
+    foreach($service in @($Set.databases.databases.Values|ForEach-Object service)){
         $name="ecommerce_bkverify_${token}_$service"
         if(Invoke-PostgresSql postgres "SELECT oid FROM pg_database WHERE datname='$name'"){throw 'Verification database already exists'}
         $tag='neora-backup:'+$Root.owner.id+':'+$resources.run

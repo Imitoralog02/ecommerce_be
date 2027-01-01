@@ -65,8 +65,8 @@ class GeminiChatClientTest {
         assertThat(key.get()).isEqualTo("test-key-not-real");
         assertThat(query.get()).isNull();
         var sent = mapper.readTree(body.get());
-        assertThat(sent.path("systemInstruction").path("parts").get(0).path("text").asText()).isEqualTo("NEORA trusted instructions");
-        assertThat(sent.path("contents").get(0).path("role").asText()).isEqualTo("user");
+        assertThat(sent.path("systemInstruction").path("parts").get(0).path("text").asString()).isEqualTo("NEORA trusted instructions");
+        assertThat(sent.path("contents").get(0).path("role").asString()).isEqualTo("user");
         assertThat(sent.path("generationConfig").path("maxOutputTokens").asInt()).isEqualTo(2048);
         assertThat(body.get()).doesNotContain("test-key-not-real");
     }
@@ -75,7 +75,7 @@ class GeminiChatClientTest {
         var history = List.of(new ChatbotRequest.Turn("user", "Ví là gì?"),
                 new ChatbotRequest.Turn("assistant", "Ví demo."), new ChatbotRequest.Turn("user", "Kích hoạt ra sao?"));
         client(true, "test-key").generate("trusted", history);
-        assertThat(mapper.readTree(body.get()).path("contents").get(1).path("role").asText()).isEqualTo("model");
+        assertThat(mapper.readTree(body.get()).path("contents").get(1).path("role").asString()).isEqualTo("model");
     }
 
     @Test void missingOrDisabledCredentialNeverCallsProviderOrLeaksThroughProperties() {

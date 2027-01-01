@@ -1,8 +1,12 @@
-# Quản lý 7 service dev trên Windows
+# Quản lý 9 service dev trên Windows
 
 Dùng PowerShell7.2+, Node20+ và JDK21. Không cần npm package hoặc Windows Service.
 Compose vẫn quản lý PostgreSQL/Redis/Kafka/Mailpit riêng; bộ quản lý này chỉ
-quản lý bảy JVM của checkout backend, không xóa DB/volume/cache/tài khoản.
+quản lý chín JVM của checkout backend, không xóa DB/volume/cache/tài khoản.
+Danh sách chuẩn nằm trong `config/services.json`. Khi có
+`.local-runtime/active-dev-services.json`, các lệnh mặc định chọn đúng thư mục
+manager đã được kích hoạt và kiểm tra owner; `-StateDirectory` vẫn chọn rõ một
+môi trường riêng. Không sửa state cũ hoặc snapshot môi trường để bỏ qua kiểm tra.
 
 ## Lệnh thường dùng
 
@@ -42,7 +46,7 @@ Windows reboot cần chạy start; chưa đăng ký Task Scheduler/autostart h�
 .\scripts\dev-services.ps1 release
 ```
 
-Release sao chép đủ7 JAR vào snapshot riêng và trả một ReleaseId. Có thể dùng
+Release sao chép đủ9 JAR vào snapshot riêng và trả một ReleaseId. Có thể dùng
 `-ReleaseDirectory` với thư mục chứa các file `<name>-service.jar` hoặc
 `<name>-service-0.1.0-SNAPSHOT.jar`. Import không thay process đang chạy. Khi đã
 đọc ReleaseId thật từ output, triển khai bằng:
@@ -83,9 +87,9 @@ chạy giữ file đã chọn. Không dùng cấu hình production/staging với
 JVM chạy profile dev, demo seed tắt. Auth chỉ tin loopback của Gateway; Gateway
 không tin XFF tùy ý từ client. Không thay JWT/reset/internal secret khi restart
 hoặc rollback. Cổng theo thứ tự Gateway8080/Auth8081/Catalog8082/Cart8083/
-Order8084/Notification8085/Customer8086.
+Order8084/Notification8085/Customer8086/Inventory8087/Payment8088.
 
-Action `adopt` nhận bảy process có sẵn bằng manifest PID/create/hash/JAR đã xác
+Action `adopt` nhận đủ chín process có sẵn bằng manifest PID/create/hash/JAR đã xác
 minh và một thư mục release tương ứng. Adoption không restart process hoặc đổi
 phiên. Sau đó restart có kiểm soát để chuyển log sang cấu hình managed. Không
 adopt process chưa biết nguồn gốc hoặc sửa state để vượt kiểm tra identity.

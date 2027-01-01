@@ -29,6 +29,7 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
     private final String order;
     private final String notification;
     private final String customer;
+    private final String payment;
     private final HttpGuardPolicy policy;
 
     @Autowired
@@ -38,16 +39,22 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
                             @Value("${services.order}") String order,
                             @Value("${services.notification}") String notification,
                             @Value("${services.customer}") String customer,
+                            @Value("${services.payment:http://localhost:8088}") String payment,
                             HttpGuardPolicy policy) {
         this.auth = auth; this.catalog = catalog; this.cart = cart; this.order = order;
         this.notification = notification; this.customer = customer;
+        this.payment = payment;
         this.policy = policy;
     }
 
     // Explicit defaults for isolated proxy tests; production always injects validated policy.
     AuthHeaderFilter(String auth, String catalog, String cart, String order, String notification, String customer) {
-        this(auth, catalog, cart, order, notification, customer,
+        this(auth, catalog, cart, order, notification, customer, "http://localhost:8088",
                 HttpGuardPolicy.from(new org.springframework.core.env.StandardEnvironment()));
+    }
+
+    AuthHeaderFilter(String auth,String catalog,String cart,String order,String notification,String customer,HttpGuardPolicy policy){
+        this(auth,catalog,cart,order,notification,customer,"http://localhost:8088",policy);
     }
 
     @Override
@@ -71,6 +78,7 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
             copy(request, outbound, HttpHeaders.AUTHORIZATION);
             copy(request, outbound, HttpHeaders.CONTENT_TYPE);
             copy(request, outbound, "Idempotency-Key");
+            if(request.getRequestURI().equals("/api/v1/payments/sepay/ipn"))copy(request,outbound,"X-Secret-Key");
             // Never relay user-controlled forwarding headers. Auth trusts this only
             // when the gateway socket peer is explicitly listed as a trusted proxy.
             Object verified = request.getAttribute(ClientAddress.ATTRIBUTE);
@@ -82,6 +90,8 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
             upstream.headers().firstValue("x-content-type-options").ifPresent(value -> response.setHeader("X-Content-Type-Options", value));
             upstream.headers().firstValue("content-disposition").ifPresent(value -> response.setHeader(HttpHeaders.CONTENT_DISPOSITION, value));
             upstream.headers().firstValue("retry-after").ifPresent(value -> response.setHeader("Retry-After", value));
+            upstream.headers().firstValue("content-security-policy").ifPresent(value -> response.setHeader("Content-Security-Policy",value));
+            upstream.headers().firstValue("referrer-policy").ifPresent(value -> response.setHeader("Referrer-Policy",value));
             response.getOutputStream().write(upstream.body());
         } catch (IOException ex) {
             response.sendError(HttpStatus.SERVICE_UNAVAILABLE.value(), "Upstream service unavailable");
@@ -94,6 +104,7 @@ public class AuthHeaderFilter extends OncePerRequestFilter {
     }
 
     private String route(String path) {
+        if(matches(path,"/api/v1/payments")||matches(path,"/api/v1/admin/payments"))return payment;
         if (matches(path, "/api/v1/chatbot")) return customer;
         if (matches(path,"/api/v1/returns") || matches(path,"/api/v1/admin/returns")) return customer;
         if (path.matches("/api/v1/products/[^/]+/reviews") || matches(path,"/api/v1/reviews")) return customer;

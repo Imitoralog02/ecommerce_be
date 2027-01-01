@@ -34,12 +34,19 @@ không được dùng làm database ứng dụng chung.
 Lệnh Gradle opt-in `-Pci=true` chạy `clean check bootJar`. Checkstyle kiểm tra
 những cấu trúc dễ gây lỗi trên main/test/test fixtures; không ép định dạng lại
 toàn dự án. Test skip/zero test làm build thất bại; sau Gradle, runner kiểm tra
-lại JUnit, đủ mọi suite PostgreSQL/Redis có điều kiện và đủ7 boot JAR.
+lại JUnit, đủ mọi suite PostgreSQL/Redis có điều kiện và đủ9 boot JAR.
 Không tái sử dụng kết quả test cached của lượt trước.
+
+Biên dịch Java luôn bật `-Xlint:deprecation` và `-Xlint:unchecked`; CI thêm
+`-Werror` để cảnh báo deprecated/unchecked không quay lại mà bị bỏ qua.
+Runner dùng `--warning-mode=fail` để cảnh báo
+deprecated của Gradle cũng làm build thất bại. Listener kiểm thử dùng
+`addTestListener(TestListener)` và vẫn chặn test bị skip hoặc suite không chạy
+test nào.
 
 Toàn bộ output ở `.ci-build/`, kể cả cache project và báo cáo; không ghi đè
 `*/build/classes`/`build/libs` mà các JVM bootRun đang dùng. Chạy local không
-restart/deploy7 service. Các suite Kafka hiện dùng mock/client HTTP riêng theo
+restart/deploy9 service. Các suite Kafka hiện dùng mock/client HTTP riêng theo
 thiết kế sẵn; pipeline này không phải checkout E2E hoặc kiểm thử broker Kafka thật.
 
 Container chỉ bị xóa khi ID/name/label run+repository khớp. `finally` cleanup

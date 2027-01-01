@@ -1,6 +1,6 @@
 package com.neora.catalog;
 
-import com.neora.catalog.inventory.InventoryRepository;
+import com.neora.catalog.legacy.InventoryRepository;
 import com.neora.catalog.inventory.InventoryVariant;
 import com.neora.catalog.product.ProductRepository;
 import com.neora.shared.testing.PostgresTestDatabase;
@@ -24,7 +24,7 @@ class PostgresWarehouseMigrationTest {
             var history=jdbc.queryForList("SELECT * FROM inventory.stock_movements ORDER BY id");
             var holds=jdbc.queryForList("SELECT * FROM inventory.inventory_reservations");
             Flyway.configure().dataSource(database.url(),System.getenv("BUSINESS_TEST_DB_USERNAME"),System.getenv("BUSINESS_TEST_DB_PASSWORD"))
-                    .schemas("public").defaultSchema("public").locations("classpath:db/migration").load().migrate();
+                    .target("11").schemas("public").defaultSchema("public").locations("classpath:db/migration").load().migrate();
             assertThat(jdbc.queryForObject("SELECT available FROM inventory.inventory_variants WHERE id='old-variant'",Integer.class)).isEqualTo(7);
             assertThat(jdbc.queryForObject("SELECT available FROM inventory.warehouse_balances WHERE warehouse_id='default' AND variant_id='old-variant'",Integer.class)).isEqualTo(7);
             assertThat(jdbc.queryForMap("SELECT warehouse_id,variant_id,order_id,quantity FROM inventory.warehouse_holds"))

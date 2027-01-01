@@ -1,6 +1,77 @@
-# Công việc tiếp theo sau nghiệm thu bốn nhóm admin
+# Công việc tiếp theo sau nghiệm thu nâng cấp dữ liệu local
 
-## Thứ tự hiện tại sau nghiệm thu lỗi checkout
+## Mốc mới nhất sau rollout hồ sơ
+
+Danh sách hiện hành: [Công việc ưu tiên tiếp theo](next-priorities.md).
+Backend/Flutter hồ sơ đã publish, CI đạt và cập nhật runtime/app thường; admin
+dọn mock cũng đã publish/nghiệm thu. Những ghi chú N01 và phần birthday/gender
+ở N02 bên dưới đã hoàn tất, chỉ giữ như lịch sử.
+
+Lịch backup automatic đã được sửa readiness Docker và pin PowerShell7; task thật
+trả0, tạo bản mới và Verify khôi phục tạm đạt, alert cũ đã được giải quyết.
+Xem [backup tự động](automatic-backup.md). Thứ tự mới: thống nhất active service
+manager → preference thông báo theo tài khoản → catalog tải từng trang.
+Staging, offsite/recipient thật,
+giám sát và CI native là các nhóm tiếp theo. Không tự bật OTP/SMTP
+người dùng trong phạm vi này; email verification vẫn theo quyết định trước.
+
+## Ưu tiên hiện tại sau khi xuất bản nghiệm thu local
+
+Rà soát tĩnh source, Git, handoff và báo cáo hiện có của ba checkout. Không chạy
+lại test, trình duyệt/emulator, ghi nghiệp vụ, thay phiên, deploy hay commit/push
+trong lượt rà soát này. Mốc backend `456755f`, Flutter `fea78b3`; hai hosted CI
+đúng SHA đã success ở lượt xuất bản trước. Admin HEAD `ff66dcb` còn thay đổi local
+dọn mock; không đồng nhất CI của HEAD với các thay đổi chưa commit.
+
+### Đã xong, không lập lại thành việc còn thiếu
+
+- Auth/P1, Home public, giỏ/wishlist/checkout và các nhánh mất mạng, gửi lặp,
+  hết phiên/process death đã có bằng chứng trong phạm vi nghiệm thu trước.
+- Bốn nhóm admin: quyền nhân viên, chuyển kho, voucher/Flash Sale, banner/config;
+  vòng đời phiên admin và CI backend/admin/Flutter đã triển khai.
+- Nâng cấp local trên QA đã đạt seed cũ → install-r mới → cold restart. App
+  thường đã cập nhật cùng package/key, giữ3 ví và phiên; không còn chờ cập nhật.
+- Bộ test/tài liệu nâng cấp đã push. Backend325 tests/7JAR, Flutter474 tests/
+  9 runner guards/analyze/APK đạt trên hai commit trên; không phải lần chạy mới
+  trong audit này. Xem [biên bản](local-data-upgrade-acceptance.json).
+
+### Công việc nên làm tiếp
+
+| ID / ưu tiên | Việc cần hoàn thiện | Bằng chứng hiện tại và điều kiện hoàn tất |
+| --- | --- | --- |
+| N01 / P1 | Nghiệm thu và xuất bản admin sau dọn mock | Worktree admin còn sửa/xóa nhiều page demo, mockData, store và thêm ApiOnlyWorkspace tests. Report local144/144 đạt; chưa có hosted CI cho snapshot chưa commit. Kiểm tra migration chỉ xóa key demo, giữ auth/theme/receipt trên trình duyệt QA; smoke trang live và quyền; review commit/push khi được yêu cầu, xác nhận CI đúng SHA. Không khôi phục lại mock hoặc ghi đè các thay đổi này. |
+| N02 / P1 | Đồng bộ hồ sơ và tùy chọn theo tài khoản | Auth PUT /me chỉ nhận fullName/phone. Flutter ghi birthday/gender local nhưng remoteProfile load trả rỗng; notifyOrders/Promotions/Stylist chỉ có tham chiếu trong Settings. Bổ sung hợp đồng/server persistence/FE, chốt phạm vi cờ chặn gửi hay hiển thị, tránh kế thừa preference giữa user. Nghiệm thu mở lại, đổi A/B, nhiều thiết bị và response phiên cũ. Không gán dữ liệu local không rõ owner cho tài khoản khác. |
+| N03 / P1 | Phân trang/lọc/sort catalog thật | Backend public nhận keyword/category/page/size; Flutter getAllProducts/searchProducts vẫn _loadPages tới hết,100 mục/request. Cho UI tải theo trang, bổ sung lọc giá/size/màu/sort phía server phù hợp, debounce/hủy hoặc bỏ kết quả query cũ. Kiểm tra thứ tự toàn bộ kết quả, trang rỗng/biến động và dữ liệu lớn trên fixture. Chưa có đo tải để kết luận sự cố production. |
+| N04 / P2 | Tự động hóa nâng cấp native/E2E trong CI riêng | Hai fixture và hướng dẫn đã có, CI hiện chỉ format/analyze/unit/widget/runner-guards/build APK. Đóng gói orchestrator portable thay script riêng trong runtime, validate package/key/owner, giữ UID giữa APK cũ/mới, kiểm tra cold restart và cleanup. Thêm manual/nightly job trên emulator/stack QA, không dùng app/data chính. |
+| N05 / P2 trước production | Staging HTTPS và ký release thực tế | Hiện có template/flavor, chưa có staging/production JSON riêng hoặc key.properties tại checkout được rà. Cần endpoint/hạ tầng và keystore thật, DB/Redis/Kafka/secret riêng, origins/proxy chính xác, chỉ expose Gateway; deploy/smoke và diễn tập rollback trên staging. Không cài release khác chữ ký lên app dev hiện có. |
+| N06 / P2 trước production | Backup ngoài máy và cảnh báo có người nhận | Công cụ/restore test đã có; delivery hiện offsite.enabled=false, email.enabled=false, chưa pin remote repository. Cần kho và người nhận thật, publish, tải backup từ kho đó để restore lên DB tạm, kiểm tra cảnh báo lỗi/khôi phục. SMTP cảnh báo vận hành khác với OTP/xác minh email người dùng đang hoãn. |
+| N07 / P2 trước production | Giám sát và tự phục hồi vận hành | Bổ sung cảnh báo service/DB/Redis/Kafka down,5xx/latency, outbox lag, đơn/hold treo và tuổi backup; diễn tập trên fixture. Dev supervisor chưa tự start sau Windows reboot; nếu cần, thêm cơ chế có guard và kiểm chứng reboot. Staging/production cần supervisor/deployment phù hợp, không coi dev manager là HA. |
+| N08 / P2 | Vòng đời tài khoản | Chưa thấy luồng đổi mật khẩu khi đang login hoặc yêu cầu xóa tài khoản hoàn chỉnh. Thiết kế xác nhận danh tính, chính sách thu hồi phiên, ẩn danh/giữ chứng từ/audit và UI/API tương ứng. Password-reset hiện có và lỗi thu hồi phiên sau reset đã sửa; không lập lại thành thiếu API. Email verification/OTP vẫn hoãn. |
+| N09 / P2–P3 | Nghiệm thu thiết bị thật và UX release | Kiểm tra Android release trên thiết bị riêng, camera/thư viện/từ chối quyền, upload, mạng yếu, font lớn/reader/back/keyboard, admin responsive. Hoàn thiện Việt/Anh thực sự và empty/error/retry. Kiểm tra tải/concurrency bằng dữ liệu QA; iOS chỉ khi chốt phát hành nền tảng này. |
+| N10 / P3 | Hợp đồng API và mở rộng nghiệp vụ | Cân nhắc OpenAPI/schema và contract tests cho Auth/catalog/checkout để giảm lệch DTO. Chuẩn hóa địa chỉ/đối soát COD/đổi trả/restock theo quy trình kinh doanh. Các nhóm mở rộng dưới đây cần quyết định phạm vi riêng. |
+
+N01 là việc có thể hoàn tất trước; sau đó ưu tiên N02 rồi N03. N05–N07 nên được
+chuẩn bị song song khi có hạ tầng/kho/người nhận thật, và phải nghiệm thu trước
+khi phục vụ khách thật. Giữ nguyên dữ liệu, ví/xu và phiên hiện tại trong mọi đợt
+sửa tiếp theo, dùng tài khoản/app/DB QA tách biệt.
+
+Ví/xu hiện là demo local được bảo toàn, chưa là ledger backend. Thanh toán
+online/webhook, hãng vận chuyển, FCM/APNs, loyalty/ví thật, CMS Lookbook và AI
+tìm kiếm ảnh là mở rộng theo quyết định nghiệp vụ; không coi là lỗi của COD
+hiện tại. Xác minh email thật/OTP SMTP vẫn hoãn theo yêu cầu người dùng.
+
+### Nguồn đối chiếu chính
+
+- `auth-service/.../account/AuthController.java`: trường profile và auth routes.
+- Flutter `shared_preferences_settings_repository.dart`, `settings_viewmodel.dart`
+  và `remote_repositories.dart`: persistence thực tế và tải catalog.
+- Admin Git/handoff, `.remove-mock.local/tests.json`:144 tests local, không phải
+  xác nhận hosted CI cho source chưa commit; các report riêng không được publish.
+- [Nâng cấp local](local-data-upgrade.md), [backup ngoài máy](backup-offsite.md),
+  [môi trường/ký Android](environments-and-android-signing.md),
+  [manager dev](dev-service-manager.md), [checkout](checkout-resilience.md).
+
+## Lịch sử: thứ tự sau nghiệm thu lỗi checkout (đã được thay thế)
 
 Người dùng hoãn xác minh email thật và OTP qua SMTP; không triển khai nhóm này
 trong bước tiếp theo. Công cụ offsite/SMTP backup đã được kiểm thử bằng kho mã hóa
@@ -173,9 +244,10 @@ không đồng nghĩa đã có ví xu/tự tích/đổi điểm cho khách hàng
 
 ## Thứ tự triển khai đề xuất
 
-Theo bảng cập nhật đầu tài liệu: Flutter CI/frontend → backup ngoài máy/cảnh báo
-→ staging HTTPS → email/tài khoản → E2E/giám sát → UX/catalog/hợp đồng.
-A01–A05 và R06 đã hoàn tất; giữ test hồi quy thay vì lập lại công việc cũ.
+Theo bảng mới nhất ở đầu tài liệu: xuất bản admin dọn mock → hồ sơ/preference
+theo tài khoản → catalog theo trang; chuẩn bị native CI/staging/backup/giám sát
+theo điều kiện hạ tầng. Email verification/OTP vẫn hoãn. A01–A05, R06 và nghiệm
+thu/xuất bản nâng cấp local đã hoàn tất; duy trì regression thay vì làm lại.
 
 Các kết quả34 backend/101 React và native API35 trước đó là bằng chứng lịch sử
 của đợt nghiệm thu, không phải lần chạy mới trong audit này. Chưa có tải thực tế

@@ -11,6 +11,7 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api/v1/orders/{id}")
 public class OrderHistoryController {
+    @org.springframework.beans.factory.annotation.Autowired(required=false) private com.neora.order.payment.OrderPaymentClient online;
     private final OrderRepository orders;
     private final OrderEventRepository events;
     private final CodPaymentService payments;
@@ -27,7 +28,9 @@ public class OrderHistoryController {
         authorize(user,id); return events.history(id);
     }
     @GetMapping("/payment")
-    public CodPaymentService.Payment payment(@AuthenticationPrincipal AuthenticatedUser user,@PathVariable String id) {
-        authorize(user,id); return payments.get(id);
+    public Object payment(@AuthenticationPrincipal AuthenticatedUser user,@PathVariable String id) {
+        authorize(user,id);
+        if(OrderPricing.online(orders.findById(id).orElseThrow().paymentType()))return online.status(id);
+        return payments.get(id);
     }
 }

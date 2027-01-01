@@ -102,6 +102,7 @@ erDiagram
         text currency
         timestamptz rejection_reconciled_at
         date estimated_delivery
+        timestamptz payment_expires_at
     }
     ordering_orders ||--o{ ordering_order_events : "order_id"
     ordering_orders ||--o{ ordering_order_items : "order_id"
@@ -124,7 +125,22 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+    payment_event_receipts {
+        uuid event_id PK
+        text order_id FK
+        timestamptz received_at
+    }
+    payment_online_status {
+        text order_id PK,FK
+        text status
+        numeric amount
+        text currency
+        uuid attempt_id
+        timestamptz updated_at
+    }
     ordering_orders ||--o| payment_cod_collections : "order_id"
+    ordering_orders ||--o{ payment_event_receipts : "order_id"
+    ordering_orders ||--o| payment_online_status : "order_id"
 ```
 
 ## promotion
@@ -154,4 +170,16 @@ erDiagram
     }
     ordering_orders ||--o| promotion_promotion_claims : "order_id"
     promotion_promotions ||--o{ promotion_promotion_claims : "code"
+```
+
+## reporting
+
+```mermaid
+erDiagram
+    reporting_test_accounts {
+        text user_id PK
+        text reason
+        text classified_by
+        timestamptz classified_at
+    }
 ```

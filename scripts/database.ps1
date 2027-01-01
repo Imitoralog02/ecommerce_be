@@ -12,7 +12,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'postgres-tools.ps1')
-$services = @('auth', 'catalog', 'customer', 'order', 'notification')
+. (Join-Path $PSScriptRoot 'service-layout.ps1')
+$services = Get-DatabaseServiceNames
 $utf8 = [Text.UTF8Encoding]::new($false)
 $previousEncoding = [Console]::OutputEncoding
 $OutputEncoding = $utf8
@@ -22,6 +23,11 @@ Import-Module (Join-Path $PSScriptRoot 'backup/Postgres.psm1') -DisableNameCheck
 Push-Location $root
 try {
     [Console]::OutputEncoding = $utf8
+    if($Action -in @('Backup','Status','ERD')) {
+        $present=@($services|Where-Object {Invoke-PostgresSql postgres "SELECT oid FROM pg_database WHERE datname='$PostgresPrefix$_'"})
+        if($present.Count -notin @(5,7) -or @('auth','catalog','order','customer','notification'|Where-Object {$_ -notin $present}).Count){throw 'Expected a complete legacy five-database or extracted seven-database installation'}
+        $services=$present
+    }
     if ($Action -eq 'Initialize') {
         foreach ($service in $services) {
             $database = "$PostgresPrefix$service"

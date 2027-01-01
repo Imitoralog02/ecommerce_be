@@ -53,5 +53,10 @@ out/
 /.admin-acceptance.local/
 /.ci-build/
 
+# JVM crash and heap dumps are local diagnostic artifacts.
+hs_err_pid*.log
+replay_pid*.log
+*.hprof
+
 # Standalone backup SMTP dependency installation (lockfile is tracked).
 /scripts/backup-delivery/node_modules/

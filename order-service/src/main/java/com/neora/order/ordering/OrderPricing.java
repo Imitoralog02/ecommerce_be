@@ -33,9 +33,13 @@ public final class OrderPricing {
         return normalized;
     }
 
+    public static boolean online(String method){return "SEPAY".equals(method)||"SEPAY_SANDBOX".equals(method);}
+
     public static String paymentType(String value) {
+        if(value!=null&&value.trim().equalsIgnoreCase("SEPAY"))return "SEPAY";
+        if (value != null && value.trim().equalsIgnoreCase("SEPAY_SANDBOX")) return "SEPAY_SANDBOX";
         if (value == null || !value.trim().equalsIgnoreCase("CASH_ON_DELIVERY")) {
-            throw new IllegalArgumentException("Hiện chỉ hỗ trợ thanh toán khi nhận hàng (COD)");
+            throw new IllegalArgumentException("Chọn COD hoặc SePay");
         }
         return "CASH_ON_DELIVERY";
     }

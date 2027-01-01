@@ -267,7 +267,7 @@ class OrderServiceTest {
         OrderService service = new OrderService(orders, RestClient.builder(), "http://cart");
         String key = "checkout-12345678";
         String id = OrderIdempotency.orderId("user-1", key);
-        when(orders.findById(id)).thenReturn(Optional.empty(), Optional.of(existingOrder(id)));
+        when(orders.findById(id)).thenReturn(Optional.empty()).thenReturn(Optional.of(existingOrder(id)));
         when(orders.insert(any(Order.class))).thenThrow(new DuplicateKeyException("duplicate"));
 
         var result = service.abandon("user-1", key);

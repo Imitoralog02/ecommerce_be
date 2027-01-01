@@ -1,6 +1,7 @@
 Set-StrictMode -Version Latest
 $script:Repository=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
-$script:Services=@('auth','catalog','customer','order','notification')
+. (Join-Path $PSScriptRoot '../service-layout.ps1')
+$script:Services=Get-DatabaseServiceNames
 
 function Read-BackupJson([string]$Path) {
     if(Test-Path -LiteralPath $Path){return Get-Content -LiteralPath $Path -Raw -Encoding UTF8|ConvertFrom-Json -AsHashtable}
@@ -87,15 +88,21 @@ function Assert-BackupSnapshot($Root,[string]$Folder,[string]$Id,[string]$Expect
     if($manifest.prefix -cnotmatch '^[A-Za-z][A-Za-z0-9_]*_$' -or $manifest.prefix.Length -gt 40){throw 'Invalid snapshot database prefix'}
     $dbManifest=Read-BackupJson (Assert-BackupChild $folder (Join-Path $folder 'database-manifest.json'))
     if(-not $dbManifest -or $dbManifest.verified -ne $true -or $dbManifest.prefix -cne $manifest.prefix){throw 'Missing verified database manifest'}
-    $expected=@('database-manifest.json','redis.rdb')+@($script:Services|ForEach-Object {$manifest.prefix+$_+'.sql'})
+    $snapshotServices=@($dbManifest.databases.Keys|ForEach-Object {
+        if(-not $_.StartsWith($manifest.prefix,[StringComparison]::Ordinal)){throw 'Unexpected database prefix'}
+        $_.Substring($manifest.prefix.Length)
+    })
+    # Historical five-database snapshots remain fully restorable after extraction.
+    if($snapshotServices.Count -notin @(5,7) -or @($snapshotServices|Where-Object {$_ -cnotin $script:Services}).Count){throw 'Unexpected backup database set'}
+    foreach($required in @('auth','catalog','customer','order','notification')){if($required -cnotin $snapshotServices){throw 'Required database snapshot missing'}}
+    $expected=@('database-manifest.json','redis.rdb')+@($snapshotServices|ForEach-Object {$manifest.prefix+$_+'.sql'})
     if(@($manifest.files.Keys).Count -ne $expected.Count){throw 'Unexpected backup file set'}
     foreach($name in $expected){
         if(-not $manifest.files.ContainsKey($name)){throw 'Required backup member missing'}
         $file=Assert-BackupChild $folder (Join-Path $folder $name)
         if(-not(Test-Path -LiteralPath $file) -or (Get-Item -LiteralPath $file).Length -ne $manifest.files[$name].bytes -or (Get-FileHash -LiteralPath $file).Hash -ine $manifest.files[$name].sha256){throw "Backup member hash/size mismatch: $name"}
     }
-    if(@($dbManifest.databases.Keys).Count -ne 5){throw 'Five database snapshots required'}
-    foreach($service in $script:Services){
+    foreach($service in $snapshotServices){
         $name=$manifest.prefix+$service
         if(-not $dbManifest.databases.ContainsKey($name) -or $dbManifest.databases[$name].service -cne $service -or $dbManifest.databases[$name].sha256 -ine $manifest.files[$name+'.sql'].sha256){throw 'Database manifest mapping differs'}
     }

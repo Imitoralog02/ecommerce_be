@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: inventory-service
+  datasource:
+    url: ${INVENTORY_DB_URL:jdbc:postgresql://127.0.0.1:5433/ecommerce_inventory}
+    username: ${INVENTORY_DB_USERNAME:ecommerce}
+    password: ${POSTGRES_PASSWORD}
+  flyway:
+    enabled: true
+    default-schema: public
+    schemas: public
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+server:
+  port: ${PORT:8087}
+services:
+  catalog-url: ${CATALOG_URL:http://localhost:8082}
+app:
+  inventory:
+    demo-seed-quantity: ${INVENTORY_DEMO_SEED_QUANTITY:0}
+  jwt:
+    secret: ${JWT_SECRET:change-this-development-secret-32-chars}
+  internal-api-key: ${INTERNAL_API_KEY:change-this-development-internal-key-32-chars}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

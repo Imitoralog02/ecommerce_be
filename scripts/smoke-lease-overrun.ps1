@@ -1,6 +1,6 @@
 param(
     [string]$BaseUrl,
-    [ValidatePattern('^ecommerce_it_[A-Za-z0-9_]+_catalog$')][string]$CatalogDatabase,
+    [ValidatePattern('^ecommerce_it_[A-Za-z0-9_]+_(catalog|inventory)$')][string]$CatalogDatabase,
     [string]$ProxyLog
 )
 

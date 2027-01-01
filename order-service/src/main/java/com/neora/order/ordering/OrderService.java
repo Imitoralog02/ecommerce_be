@@ -18,6 +18,7 @@ import java.util.List;
 
 @Service
 public class OrderService {
+    @Autowired(required=false) private com.neora.order.payment.OrderPaymentClient paymentClient;
     private final OrderRepository orders;
     private final RestClient cart;
     private final PromotionService promotions;
@@ -53,6 +54,10 @@ public class OrderService {
         Order existing = orders.findById(orderId).orElse(null);
         if (existing != null) return repeatedRequest(existing, userId, fingerprint);
 
+        if(OrderPricing.online(OrderPricing.paymentType(request.paymentType()))) {
+            if(paymentClient==null)throw new IllegalStateException("Payment service is required for online checkout");
+            paymentClient.requireMethod(OrderPricing.paymentType(request.paymentType()));
+        }
         CartResponse cartResponse = selectedCart(loadCart(token),request.cartItemIds());
         return createPrepared(userId, idempotencyKey, request, cartResponse);
     }

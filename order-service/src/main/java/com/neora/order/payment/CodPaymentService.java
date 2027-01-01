@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 @Service
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name="app.payment.remote-enabled",havingValue="false",matchIfMissing=true)
 public class CodPaymentService {
     private final JdbcTemplate jdbc;
     public CodPaymentService(JdbcTemplate jdbc) { this.jdbc=jdbc; }

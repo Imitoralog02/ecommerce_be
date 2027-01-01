@@ -22,7 +22,7 @@ public class OrderInventoryWorker {
     private final String internalKey;
 
     public OrderInventoryWorker(OrderRepository orders, RestClient.Builder builder,
-                                @Value("${services.catalog-url:http://localhost:8082}") String catalogUrl,
+                                @Value("${services.inventory-url:${services.catalog-url:http://localhost:8082}}") String catalogUrl,
                                 @Value("${services.cart-url:http://localhost:8083}") String cartUrl,
                                 @Value("${app.internal-api-key:change-this-development-internal-key-32-chars}") String internalKey) {
         this.orders = orders;
@@ -63,6 +63,7 @@ public class OrderInventoryWorker {
                     .header("X-Internal-Api-Key", internalKey)
                     .body(new LinesRequest(order.items().stream().map(OrderInventoryWorker::line).toList()))
                     .retrieve().toBodilessEntity();
+            if(com.neora.order.ordering.OrderPricing.online(order.paymentType())) catalog.post().uri("/internal/inventory/reservations/{id}/deadline",order.id()).header("X-Internal-Api-Key",internalKey).body(java.util.Map.of("expiresAt",orders.paymentDeadline(order.id()))).retrieve().toBodilessEntity();
             if (!orders.confirmInventory(order.id(), claimId, Instant.now())) {
                 orders.findById(order.id()).filter(current -> current.status() == OrderStatus.CANCELLED
                                 && claimId.equals(current.inventoryClaimId()))
@@ -81,6 +82,7 @@ public class OrderInventoryWorker {
     }
 
     private void clearPurchasedItems(Order order) {
+        if(com.neora.order.ordering.OrderPricing.online(order.paymentType())&&order.status()==OrderStatus.PENDING)return;
         try {
             var items = order.items().stream().filter(item -> item.cartItemId()!=null && !item.cartItemId().isBlank())
                     .map(item -> new PurchasedItem(item.cartItemId(),item.cartItemRevision())).toList();

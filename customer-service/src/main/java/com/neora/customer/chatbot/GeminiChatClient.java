@@ -73,11 +73,11 @@ public class GeminiChatClient {
                 var candidates = tree.path("candidates");
                 if (!candidates.isArray() || candidates.isEmpty()) throw ChatbotException.unavailable();
                 var candidate = candidates.get(0);
-                if (!"STOP".equals(candidate.path("finishReason").asText())) throw ChatbotException.unavailable();
+                if (!"STOP".equals(candidate.path("finishReason").asString())) throw ChatbotException.unavailable();
                 var text = new StringBuilder();
                 for (var part : candidate.path("content").path("parts")) {
                     if (!part.path("thought").asBoolean(false) && part.path("text").isString()) {
-                        text.append(part.path("text").asText());
+                        text.append(part.path("text").asString());
                     }
                 }
                 var result = mapper.readTree(text.toString());
@@ -86,9 +86,9 @@ public class GeminiChatClient {
                 }
                 var actions = new ArrayList<String>();
                 for (var action : result.path("actions")) {
-                    if (action.isString()) actions.add(action.asText());
+                    if (action.isString()) actions.add(action.asString());
                 }
-                return new ChatbotReply(result.path("answer").asText(), actions);
+                return new ChatbotReply(result.path("answer").asString(), actions);
             }
         } catch (ChatbotException failure) {
             throw failure;

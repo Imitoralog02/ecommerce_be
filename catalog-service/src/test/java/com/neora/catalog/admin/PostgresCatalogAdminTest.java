@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.*;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PostgresCatalogAdminTest {
     PostgresTestDatabase db;CatalogAdminRepository repo;CatalogImageService images;
-    @BeforeAll void start(){db=new PostgresTestDatabase("catalog");db.context().register(CatalogAdminRepository.class,CatalogImageService.class,com.neora.catalog.product.ProductRepository.class);db.context().refresh();repo=db.context().getBean(CatalogAdminRepository.class);images=db.context().getBean(CatalogImageService.class);}
+    @BeforeAll void start(){db=new PostgresTestDatabase("catalog");db.context().getEnvironment().getPropertySources().addFirst(new org.springframework.core.env.MapPropertySource("remote-inventory",Map.of("app.inventory.remote-enabled","true")));db.context().registerBean(com.neora.catalog.integration.InventoryClient.class,()->org.mockito.Mockito.mock(com.neora.catalog.integration.InventoryClient.class));db.context().register(CatalogAdminRepository.class,CatalogImageService.class,com.neora.catalog.product.ProductRepository.class);db.context().refresh();repo=db.context().getBean(CatalogAdminRepository.class);images=db.context().getBean(CatalogImageService.class);}
     @AfterAll void close(){if(db!=null)db.close();}
     @Test void publicSettingsRoundTripAndRestorationKeepOnlyPublicFields(){
         var before=repo.settings();

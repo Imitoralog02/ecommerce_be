@@ -44,7 +44,7 @@ public class OrderFulfillmentService {
             default -> throw new IllegalArgumentException("Trạng thái giao hàng không hợp lệ");
         };
         if (current.status() == next) {
-            if(next==OrderStatus.DELIVERED && payments!=null) payments.collect(orderId,collectedAmount,collectionReference,actor);
+            if(next==OrderStatus.DELIVERED && payments!=null && !com.neora.order.ordering.OrderPricing.online(current.paymentType())) payments.collect(orderId,collectedAmount,collectionReference,actor);
             return OrderResponse.from(current);
         }
         if (current.status() != previous || current.inventoryState() != InventoryState.RESERVED) {
@@ -61,7 +61,7 @@ public class OrderFulfillmentService {
             }
         }
         Instant now = Instant.now();
-        if(next==OrderStatus.DELIVERED) {
+        if(next==OrderStatus.DELIVERED && !com.neora.order.ordering.OrderPricing.online(current.paymentType())) {
             if(payments==null) throw new IllegalArgumentException("Cần xác nhận thu COD");
             payments.collect(orderId,collectedAmount,collectionReference,actor);
         }

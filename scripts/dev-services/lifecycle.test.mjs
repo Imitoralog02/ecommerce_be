@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { ROOT, NAMES, windows, readJson, sameProcess, sleep, fileHash } from './core.mjs';
 
-test('seven isolated JVMs cover lifecycle, recovery, versions and identity safety', { timeout: 600000 }, async t => {
+test('all registered isolated JVMs cover lifecycle, recovery, versions and identity safety', { timeout: 600000 }, async t => {
   assert.equal(process.platform,'win32','Windows fixture required; do not silently skip lifecycle tests');
   const base=Number(process.env.NEORA_DEV_TEST_PORT_BASE||8380);
   assert.ok(base>=1024 && base<=64990);
@@ -58,9 +58,11 @@ test('seven isolated JVMs cover lifecycle, recovery, versions and identity safet
   }
   try{
     let v1,v2;
-    await step('snapshot v1 and start all seven services',()=>{
+    await step('snapshot v1 and start all registered services',()=>{
       v1=command('release','all',['--release-directory',sources.v1]).release;
-      command('start');assert.equal(status().services.filter(s=>s.health==='UP').length,7);
+      command('start');assert.equal(status().services.filter(s=>s.health==='UP').length,NAMES.length);
+      const wrapper=JSON.parse(execFileSync('pwsh',['-NoProfile','-File',path.join(ROOT,'scripts/dev-services.ps1'),'status','-StateDirectory',state,'-PortBase',String(base),'-Json'],{cwd:ROOT,encoding:'utf8',windowsHide:true}));
+      assert.equal(wrapper.services.filter(s=>s.health==='UP').length,NAMES.length);
     });
     await step('start is idempotent and manual stop is not auto-restarted',async()=>{
       const before=status().services.map(s=>s.pid);command('start');assert.deepEqual(status().services.map(s=>s.pid),before);
